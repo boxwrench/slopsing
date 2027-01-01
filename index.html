@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Slopsing</title>
+<meta name="description" content="Type any words and a row of painted creatures sings them in harmony. Write your own tune, play them live, and share the song with a link.">
+<meta property="og:title" content="Slopsing"><meta property="og:description" content="Type any words and a row of painted creatures sings them in harmony. Write your own tune, play them live, and share the song with a link."><meta property="og:type" content="website">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%91%84%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caprasimo&family=Familjen+Grotesk:wght@500;700&display=swap">
+<style>
+:root{--bg:#ffc4b4;--ink:#1f1a4d;--coral:#ff7f5c;--sun:#ffe26a;--pale:#ffe3da}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;color-scheme:light;background:var(--bg);color:var(--ink);font:500 16px/1.5 'Familjen Grotesk',system-ui,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:var(--ink)}
+button,select{min-height:44px;border:0;border-radius:12px;padding:8px 14px;background:var(--pale);cursor:pointer;touch-action:manipulation}
+button:hover{background:#fff4ef}button:disabled{opacity:.5;cursor:default}:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+input,textarea{border:0;border-radius:12px;background:#fff;padding:10px 12px;width:100%}
+h1,h2{line-height:1.05;margin:0;font-weight:400;font-family:Caprasimo,Georgia,serif}h1{font-size:clamp(36px,6vw,52px)}h2{font-size:26px}
+.w{max-width:1180px;margin:0 auto}.pad{padding:26px max(4vw,16px)}.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+#pic{position:relative}#top{position:absolute;inset:14px max(4vw,16px) auto;pointer-events:none;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:0 24px}#top p{margin:0;font-weight:700}
+#stage{display:block;width:100%;height:clamp(420px,66vh,700px);cursor:pointer;touch-action:manipulation}
+#bar{height:8px;background:#3d3590}#bar i{display:block;height:100%;background:var(--sun);transform-origin:left;transform:scaleX(0)}
+#deck{background:var(--ink);color:#fff}#deck .w{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:16px 28px}
+#deck label{display:block;font-weight:700;margin-bottom:6px}#text{height:132px;resize:vertical;display:block}
+#play{background:var(--sun);font-weight:700;padding-inline:22px}#play:hover{background:#fff2a8}#make{background:var(--coral);font-weight:700}#make:hover{background:#ff8b74}
+#deck :focus-visible{outline-color:var(--sun)}#deck select{width:100%}.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:12px}
+#status{margin:0;min-height:24px;grid-column:1/-1}
+@media(max-width:640px){#deck .w{grid-template-columns:minmax(0,1fr)}}
+</style>
+<main>
+<div id="pic"><header id="top"><h1>Slopsing</h1><p>Tap a creature to hush it or wake it up.</p></header>
+<canvas id="stage" role="img" aria-label="The choir on stage, mouths moving with the sound. Each singer's Hush button is under Build more, Change the singers."></canvas></div>
+<div id="bar"><i></i></div>
+<section id="deck" class="pad"><div class="w">
+<div><label for="text">What should they sing?</label><textarea id="text" maxlength="260" spellcheck="false"></textarea></div>
+<div><div class="two"><div><label for="tune">Tune</label><select id="tune"></select></div><div><label for="speed">Speed</label><select id="speed"><option value="0.82">Slow</option><option value="1">Normal</option><option value="1.2">Fast</option></select></div></div>
+<div class="row"><button id="make">Sing these words</button><button id="play">Play</button><button id="build">Build up</button><button id="talk">Just say it</button><button id="mix">Surprise me</button><button id="share">Copy link to this song</button></div>
+<div id="linkrow" hidden><label for="link">Link to this song</label><input id="link" readonly></div>
+<details id="how"><summary>Change how they talk</summary><div class="two"><div><label for="speaker">Who talks</label><select id="speaker"></select></div><div><label for="mood">Mood</label><select id="mood"></select></div><div><label for="pitch">Pitch</label><select id="pitch"><option value="0.75">Low</option><option value="1">Normal</option><option value="1.3">High</option></select></div><div><label for="pace">Pace</label><select id="pace"><option value="0.75">Slow</option><option value="1">Normal</option><option value="1.3">Fast</option></select></div></div></details></div>
+<p id="status" aria-live="polite">Warming up the voices.</p>
+</div></section>
+<style>
+#cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,265px),1fr));gap:12px;margin:16px 0}
+.card{background:var(--pale);border-radius:18px;padding:12px;display:grid;gap:8px;align-content:start}.card select{background:#fff;width:100%;padding-inline:6px}
+.card .two{margin:0;gap:8px;grid-template-columns:minmax(0,1fr)}.card button{background:#ffb5a1;flex:1;padding-inline:8px}.card button.on{background:var(--ink);color:#fff}
+.card.off{background:#e9a392}.card p{margin:0;font-weight:700}
+input[type=range]{appearance:none;-webkit-appearance:none;padding:0;height:36px;border-radius:0;background:linear-gradient(#b0657a,#b0657a) center/100% 6px no-repeat}
+input::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;border-radius:50%;background:var(--coral)}input::-moz-range-thumb{width:26px;height:26px;border:0;border-radius:50%;background:var(--coral)}
+summary{cursor:pointer;font-weight:700;min-height:44px;display:list-item;padding:10px 0}#how{margin-top:8px}#linkrow{margin-top:10px}
+.big{border-top:2px solid #e9a392}.big summary{font-size:19px}.big[open]{padding-bottom:20px}.big p{margin:0 0 12px;max-width:70ch}#grid p{font-weight:700;margin:16px 0 6px}
+.scroll{overflow-x:auto;padding:3px}.steps{display:grid;grid-template-columns:22px repeat(16,minmax(28px,1fr));gap:3px;min-width:540px}.steps b{font-size:14px;align-self:center}
+.steps{background:linear-gradient(#c9a0e0,#ffbec4 28%,#ffd096 46%,#5c78ce 54%,#24307a);border-radius:16px;padding:8px}.steps b{color:var(--ink);background:#fff3d0;border-radius:8px;text-align:center}
+.steps button{min-height:28px;padding:0;border-radius:50%/60%;background:#ffffff2e}.steps button.alt{background:#ffffff52}.steps button:hover{background:#ffffffa0}
+.steps button.on{background:radial-gradient(ellipse at 35% 30%,#fff6c9 0 18%,transparent 20%),linear-gradient(100deg,#ffe26a,#ff7f5c 60%,#f4789f);box-shadow:0 0 0 2px var(--ink);border-radius:60% 40% 55% 45%/50% 62% 38% 50%;transform:rotate(-9deg)}.steps button.on:nth-child(3n){transform:rotate(7deg) scale(1.06,.94)}
+#keys{display:flex;gap:4px;max-width:760px;touch-action:none;user-select:none;-webkit-user-select:none}#keys button{flex:1;height:170px;padding:0 0 12px;border-radius:46% 54% 14px 14px/22% 16% 8px 8px;background:repeating-linear-gradient(94deg,#ffffff38 0 3px,transparent 3px 11px),linear-gradient(#f0f5a8,#9fd07a 55%,#5fae86);display:flex;align-items:flex-end;justify-content:center;font-weight:700;touch-action:none}#keys .black{background:repeating-linear-gradient(86deg,#ffffff1c 0 3px,transparent 3px 10px),linear-gradient(#3d3590,#1f1a4d);color:#fff;height:120px}#keys button.on{background:var(--coral);color:var(--ink)}
+#add button{background:var(--ink);color:#fff}#add button:hover{background:#3d3590}input::-webkit-slider-thumb{background:var(--ink)}input::-moz-range-thumb{background:var(--ink)}
+#shelf{background:var(--sun)}#shelf button{background:#fff6c9}#why{background:#3f6fd1;color:#fff}#why h2{font-size:clamp(30px,5vw,46px);margin-bottom:16px}#why .w{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.9fr);gap:12px 48px}#why .t{columns:2 290px;column-gap:36px;font-size:17px}#why p{margin:0 0 14px;break-inside:avoid}@media(max-width:760px){#why .w{grid-template-columns:minmax(0,1fr)}}#shelf input{width:auto;flex:1 1 170px}#shelf ul{list-style:none;margin:16px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:10px}
+#shelf li{background:#fff3b8;border-radius:14px;padding:10px 12px;display:flex;gap:8px;align-items:center}#shelf li div{flex:1;overflow-wrap:anywhere;line-height:1.3}#shelf li small{display:block;font-size:14px}
+footer{background:var(--ink);color:#fff}footer p{margin:0;max-width:75ch}footer a{color:var(--sun)}
+</style>
+<section class="pad"><div class="w"><h2>Build more</h2><p style="margin:6px 0 14px">You never need this part. Open it when you want to change the choir, write a tune or play the creatures yourself.</p>
+<details class="big" id="crew"><summary>Change the singers</summary><div id="cards"></div><div class="row" id="add"><span>Add</span></div></details>
+<details class="big" id="maker"><summary>Write your own tune</summary><p>Tap the water to paint notes. Time runs left to right, and each note lasts until the next one. The harmonies and bass follow along.</p>
+<div class="row"><button id="roll">Roll me a tune</button><button id="moreline">Add a line</button><button id="lessline">Remove last line</button></div><div id="grid"></div></details>
+<details class="big" id="live"><summary>Play them live</summary><div class="row"><label for="player">Creature</label><select id="player"></select><label for="sound">Sound</label><select id="sound"><option>la</option><option>ah</option><option>ooh</option><option>doo</option><option>wow</option></select></div>
+<p id="keynote" aria-live="polite"></p><div id="keys"></div></details></div></section>
+<section id="shelf" class="pad"><div class="w"><h2>Song shelf</h2><p id="shelfnote" style="margin:6px 0 14px">Save a song here and anyone who can open this page can play it and remix it.</p>
+<div class="row"><input id="title" maxlength="50" placeholder="Song name" aria-label="Song name"><input id="by" maxlength="30" placeholder="Your name" aria-label="Your name"><button id="save">Save to shelf</button><button id="wav" hidden>Download audio</button><button id="png" hidden>Keep the painting</button></div><div class="row" style="margin-top:8px"><button id="vid" hidden>Record video</button><select id="shape" hidden aria-label="Video shape"><option value="wide">Wide video</option><option value="tall">Tall video</option></select></div><ul id="songs"></ul></div></section>
+<section id="why" class="pad"><div class="w"><h2>In defence of slop, about half seriously</h2><div class="t">
+<p>In 1874 the critic Louis Leroy looked at Monet's painting of a foggy harbour and wrote that unfinished wallpaper was more finished than this. Monet had called it an impression, so Leroy mocked the whole group as Impressionists. They kept the name.</p>
+<p>It became a habit. John Ruskin accused Whistler of flinging a pot of paint in the public's face. A critic called Matisse and his friends wild beasts. Another writer saw Duchamp's nude coming down a staircase and described an explosion in a shingle factory.</p>
+<p>The complaint was nearly always the same: it's lazy, it's ugly, it doesn't look like the thing. But looking like the thing was now the camera's job. Painters were free to ask what else paint could do. It could hold the light at one particular minute, or several sides of a face at once, or just be paint.</p>
+<p>The camera had its own trial. Baudelaire called photography the refuge of failed painters. It was only a machine, people said, and a machine can't mean anything. Then photographers worked out what a camera could do that a brush couldn't.</p>
+<p>So a medium may get interesting when it stops apologising for not being another one. Paint is good at being paint. A simulated throat is a poor copy of a great singer, but it can show you the air moving, and it can belong to a frog.</p>
+<p>That is what we tried here. The voices are not AI and not recordings. They are a sketch of nature: breath, folds, tongue, lips. The pictures and the code were made by an AI, asked for an impression of an animal instead of a convincing one.</p>
+<p>Now the half that isn't serious. Being insulted doesn't make you Monet. Plenty of things called rubbish were rubbish, and most slop is made by nobody, for nobody. Art needs someone to want something from it. So type something you mean, or something very stupid that you mean, and let the frog have it.</p>
+</div></div></section>
+<footer class="pad"><div class="w"><p>The voices are <a href="https://github.com/jamesondh/chimera-vocal-synth">CHIMERA</a> by Jameson Hodge (MIT licence): a simulated airway with lungs, vocal folds, tongue and lips, with no recordings. Pronunciations come from the CMU Pronouncing Dictionary, Copyright (C) 1993-2015 Carnegie Mellon University. The full notices are in <a href="licenses.txt">licenses.txt</a>.</p></div></footer>
+</main>
+<script>const ENGINE='chimera.wasm'</script>
+<script src="js/data.js"></script>
+<script src="js/creatures.js"></script>
+<script src="js/worker.js"></script>
+<script src="js/app.js"></script>
+</body></html>
