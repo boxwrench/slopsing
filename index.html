@@ -21,26 +21,33 @@ h1,h2{line-height:1.05;margin:0;font-weight:400;font-family:Caprasimo,Georgia,se
 #pic{position:relative}#top{position:absolute;inset:14px max(4vw,16px) auto;pointer-events:none;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:0 24px}#top p{margin:0;font-weight:700}
 #stage{display:block;width:100%;height:clamp(420px,66vh,700px);cursor:pointer;touch-action:manipulation}
 #bar{height:8px;background:#3d3590}#bar i{display:block;height:100%;background:var(--sun);transform-origin:left;transform:scaleX(0)}
-#deck{background:var(--ink);color:#fff}#deck .w{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:16px 28px}
-#try{grid-column:1/-1}#try button.on{background:var(--sun)}#deck label{display:block;font-weight:700;margin-bottom:6px}#text{height:132px;resize:vertical;display:block}
+#deck{background:var(--ink);color:#fff}#controls{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:16px 28px}
+#examples{margin-bottom:20px}#examples b{display:block;margin-bottom:8px}#about{margin:10px 0 0;display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center}#about:empty{display:none}#about button{background:transparent;color:var(--sun);text-decoration:underline;padding-inline:0}
+#more{margin:14px 0 12px;background:transparent;color:#fff;font-weight:700;border:2px solid #635d93}#more:hover{background:#3d3590}#more::after{content:" +"}#more[aria-expanded=true]::after{content:" \2212"}
+#advanced{background:var(--bg);color:var(--ink);border-radius:16px;padding:16px}
+#advanced :focus-visible{outline-color:var(--ink)}#advanced>.row{margin-bottom:14px}
+#advanced>.row button{background:var(--ink);color:white}#advanced>.row button:hover{background:#3d3590}
+#try button.on{background:var(--sun)}#deck label{display:block;font-weight:700;margin-bottom:6px}#text{height:132px;resize:vertical;display:block}
 #play{background:var(--sun);font-weight:700;padding-inline:22px}#play:hover{background:#fff2a8}#make{background:var(--coral);font-weight:700}#make:hover{background:#ff8b74}
-#deck :focus-visible{outline-color:var(--sun)}#deck select{width:100%}.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:12px}
+#deck :focus-visible{outline-color:var(--sun)}#controls select,#how select{width:100%}#how label{margin-top:6px}.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:12px}
 #status{margin:0;min-height:24px;grid-column:1/-1}
-@media(max-width:640px){#deck .w{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:640px){#controls{grid-template-columns:minmax(0,1fr)}#try{flex-wrap:nowrap;overflow-x:auto;margin-inline:-16px;padding:4px 16px}#try button{flex:none}}
 </style>
 <main>
 <div id="pic"><header id="top"><h1>Slopsing</h1><p>Tap a creature to hush it or wake it up.</p></header>
-<canvas id="stage" role="img" aria-label="The choir on stage, mouths moving with the sound. Each singer's Hush button is under Build more, Change the singers."></canvas></div>
+<canvas id="stage" role="img" aria-label="The choir on stage, mouths moving with the sound. Each singer's Hush button is under Advanced, Singers and beatbox."></canvas></div>
 <div id="bar"><i></i></div>
 <section id="deck" class="pad"><div class="w">
-<div id="try" class="row" role="group" aria-label="Example songs"><b>Try one</b></div>
+<div id="examples" role="group" aria-labelledby="exlabel"><b id="exlabel">Hear what they can do</b><div id="try" class="row"></div><p id="about" aria-live="polite"></p></div>
+<div id="controls">
 <div><label for="text">What should they sing?</label><textarea id="text" maxlength="260" spellcheck="false"></textarea><button id="original" style="margin-top:8px">Original words</button></div>
 <div><div class="two"><div><label for="tune">Tune</label><select id="tune"></select></div><div><label for="speed">Speed</label><select id="speed"><option value="0.82">Slow</option><option value="1">Normal</option><option value="1.2">Fast</option></select></div></div>
-<div class="row"><button id="make">Sing these words</button><button id="play">Play</button><button id="build">Build up</button><button id="talk">Just say it</button><button id="mix">Surprise me</button><button id="share">Copy link to this song</button></div>
+<div class="row"><button id="make">Sing these words</button><button id="play">Play</button><button id="mix">Surprise me</button><button id="talk">Just say it</button><button id="share">Copy link to this song</button></div>
 <div id="linkrow" hidden><label for="link">Link to this song</label><input id="link" readonly></div>
-<details id="how"><summary>Change how they talk</summary><div class="two"><div><label for="speaker">Who talks</label><select id="speaker"></select></div><div><label for="mood">Mood</label><select id="mood"></select></div><div><label for="pitch">Pitch</label><select id="pitch"><option value="0.75">Low</option><option value="1">Normal</option><option value="1.3">High</option></select></div><div><label for="pace">Pace</label><select id="pace"><option value="0.75">Slow</option><option value="1">Normal</option><option value="1.3">Fast</option></select></div></div></details></div>
+</div>
 <p id="status" aria-live="polite">Warming up the voices.</p>
-</div></section>
+</div>
+<button id="more" aria-expanded="false" aria-controls="advanced">Advanced</button>
 <style>
 #cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,265px),1fr));gap:12px;margin:16px 0}
 .card{background:var(--pale);border-radius:18px;padding:12px;display:grid;gap:8px;align-content:start}.card select{background:#fff;width:100%;padding-inline:6px}
@@ -48,7 +55,7 @@ h1,h2{line-height:1.05;margin:0;font-weight:400;font-family:Caprasimo,Georgia,se
 .card.off{background:#e9a392}.card p{margin:0;font-weight:700}
 input[type=range]{appearance:none;-webkit-appearance:none;padding:0;height:36px;border-radius:0;background:linear-gradient(#b0657a,#b0657a) center/100% 6px no-repeat}
 input::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;border-radius:50%;background:var(--coral)}input::-moz-range-thumb{width:26px;height:26px;border:0;border-radius:50%;background:var(--coral)}
-summary{cursor:pointer;font-weight:700;min-height:44px;display:list-item;padding:10px 0}#how{margin-top:8px}#linkrow{margin-top:10px}
+summary{cursor:pointer;font-weight:700;min-height:44px;display:list-item;padding:10px 0}#linkrow{margin-top:10px}
 .big{border-top:2px solid #e9a392}.big summary{font-size:19px}.big[open]{padding-bottom:20px}.big p{margin:0 0 12px;max-width:70ch}#grid p{font-weight:700;margin:16px 0 6px}
 .scroll{overflow-x:auto;padding:3px}.steps{display:grid;grid-template-columns:22px repeat(16,minmax(28px,1fr));gap:3px;min-width:540px}.steps b{font-size:14px;align-self:center}
 .steps{background:linear-gradient(#c9a0e0,#ffbec4 28%,#ffd096 46%,#5c78ce 54%,#24307a);border-radius:16px;padding:8px}.steps b{color:var(--ink);background:#fff3d0;border-radius:8px;text-align:center}
@@ -60,12 +67,16 @@ summary{cursor:pointer;font-weight:700;min-height:44px;display:list-item;padding
 #shelf li{background:#fff3b8;border-radius:14px;padding:10px 12px;display:flex;gap:8px;align-items:center}#shelf li div{flex:1;overflow-wrap:anywhere;line-height:1.3}#shelf li small{display:block;font-size:14px}
 footer{background:var(--ink);color:#fff}footer p{margin:0;max-width:75ch}footer a{color:var(--sun)}
 </style>
-<section class="pad"><div class="w"><h2>Build more</h2><p style="margin:6px 0 14px">You never need this part. Open it when you want to change the choir, write a tune or play the creatures yourself.</p>
-<details class="big" id="crew"><summary>Change the singers</summary><div id="cards"></div><div class="row" id="add"><span>Add</span></div></details>
+<div id="advanced" role="region" aria-labelledby="more" hidden>
+<div class="row"><button id="build">Build up</button><span>Brings the singers in one at a time.</span></div>
+<details class="big" id="crew"><summary>Singers and beatbox</summary>
+<p>Choose a pattern for each beatboxer. Try three creatures on kick, snare and hi-hats, then tap them on stage to bring each part in and out.</p><div id="cards"></div><div class="row" id="add"><span>Add</span></div></details>
 <details class="big" id="maker"><summary>Write your own tune</summary><p>Tap the water to paint notes. Time runs left to right, and each note lasts until the next one. The harmonies and bass follow along.</p>
 <div class="row"><button id="roll">Roll me a tune</button><button id="moreline">Add a line</button><button id="lessline">Remove last line</button></div><div id="grid"></div></details>
 <details class="big" id="live"><summary>Play them live</summary><div class="row"><label for="player">Creature</label><select id="player"></select><label for="sound">Sound</label><select id="sound"><option>la</option><option>ah</option><option>ooh</option><option>doo</option><option>wow</option></select></div>
-<p id="keynote" aria-live="polite"></p><div id="keys"></div></details></div></section>
+<p id="keynote" aria-live="polite"></p><div id="keys"></div></details>
+<details class="big" id="how"><summary>Change how they talk</summary><div class="two"><div><label for="speaker">Who talks</label><select id="speaker"></select></div><div><label for="mood">Mood</label><select id="mood"></select></div><div><label for="pitch">Pitch</label><select id="pitch"><option value="0.75">Low</option><option value="1">Normal</option><option value="1.3">High</option></select></div><div><label for="pace">Pace</label><select id="pace"><option value="0.75">Slow</option><option value="1">Normal</option><option value="1.3">Fast</option></select></div></div></details>
+</div></div></section>
 <section id="shelf" class="pad"><div class="w"><h2>Song shelf</h2><p id="shelfnote" style="margin:6px 0 14px">Save a song here and anyone who can open this page can play it and remix it.</p>
 <div class="row"><input id="title" maxlength="50" placeholder="Song name" aria-label="Song name"><input id="by" maxlength="30" placeholder="Your name" aria-label="Your name"><button id="save">Save to shelf</button><button id="wav" hidden>Download audio</button><button id="png" hidden>Keep the painting</button></div><div class="row" style="margin-top:8px"><button id="vid" hidden>Record video</button><select id="shape" hidden aria-label="Video shape"><option value="wide">Wide video</option><option value="tall">Tall video</option></select></div><ul id="songs"></ul></div></section>
 <section id="why" class="pad"><div class="w"><h2>In defence of slop, about half seriously</h2><div class="t">

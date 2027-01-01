@@ -28,12 +28,19 @@ Thank you, Jameson, for building it and for sharing it under the MIT licence. If
 
 ## What you can do
 
-- **Try one:** press an example to hear the choir, the beatbox, a grumpy talker or a cat straight away.
+- **Hear what they can do:** press an example for a choir, a beatbox trio, a grumpy talker or a cat. Each one says what it shows off and takes you to the tool behind it.
 - **Sing:** type words, pick a tune, press Sing these words. Original words brings back the tune's own lyrics.
-- **Talk:** press Just say it. Choose who talks, their mood, pitch and pace.
+- **Talk:** press Just say it. Open Advanced to choose who talks, their mood, pitch and pace.
 - **Share:** copy a link that holds the whole song. Whoever opens it can play it and change their own copy.
-- **Build more:** change the singers, write your own tune on a grid, or play a creature live like a piano.
+- **Advanced:** change the singers, build up the choir one voice at a time, write a tune on a grid or play a creature live like a piano.
+- **Vocal percussion:** try the Beatbox trio example. Tap each creature to hear how the kick, snare and hi-hats fit together.
 - **Keep it:** save songs in your browser, or download an MP3, a video or the painting.
+
+### Give the choir a beat
+
+Open **Advanced → Singers and beatbox**. Set a creature's part to **Beatbox** or add a beatboxer below the singers. Each beatboxer has a pattern menu. Try **Half time** for a slower feel without changing the tempo, or put **Kick only**, **Snare only** and **Hi-hats only** on three different creatures. Use Solo to hear one part and the volume sliders to balance them.
+
+Patterns follow the tune's meter. Saving or sharing keeps each creature's choice.
 
 ## Run it on your computer
 
@@ -59,7 +66,7 @@ If you host your own copy, change `SITE` near the bottom of index.html to your a
 
 Almost everything you would want to add is a line or two in [js/data.js](js/data.js).
 
-**An example song:** make a song on the page, press Copy link to this song, then add `{name: 'Its name', link: 'the link you copied'}` to `EXAMPLES`. Good ones are welcome as pull requests.
+**An example song:** make a song on the page, press Copy link to this song, then add `{name: 'Its name', link: 'the link you copied'}` to `EXAMPLES`. Add `about` to say what it shows off. Good ones are welcome as pull requests.
 
 **A tune:** add an entry to `TUNES`. This is a complete one:
 

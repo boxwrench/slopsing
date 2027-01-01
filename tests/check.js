@@ -3,7 +3,7 @@ const fs=require('fs'),path=require('path'),vm=require('vm'),os=require('os');
 const {Worker,isMainThread,parentPort,workerData}=require('worker_threads');
 const root=path.join(__dirname,'..'),read=f=>fs.readFileSync(path.join(root,f),'utf8');
 const box=vm.createContext({console,TextEncoder,TextDecoder,WebAssembly});
-vm.runInContext(read('js/data.js')+read('js/worker.js')+';globalThis.all={TUNES,SINGERS,PARTS,BEATS,MOODS,GRID,EXAMPLES,FIRST_TUNE,cleanTune,buildTune,choirWorker}',box);
+vm.runInContext(read('js/data.js')+read('js/worker.js')+';globalThis.all={TUNES,SINGERS,PARTS,BEATS,RHYTHMS,MOODS,GRID,EXAMPLES,FIRST_TUNE,cleanTune,buildTune,choirWorker}',box);
 const A=box.all,sum=(a,f)=>a.reduce((t,x)=>t+f(x),0);
 
 if(isMainThread){
@@ -19,6 +19,14 @@ if(isMainThread){
   const box2={window:{}};vm.runInNewContext(read('js/offline.js'),box2);
   for(const f of['chimera.wasm','words.txt'])want(require('zlib').gunzipSync(Buffer.from(box2.window.OFFLINE[f],'base64')).equals(fs.readFileSync(path.join(root,f))),`js/offline.js has an old ${f}: run node tests/pack-offline.js`);
   const jobs=[];
+  for(const bar of [3,4]){
+    const tune=Object.values(tunes).find(t=>t.bar===bar);
+    A.BEATS[bar].forEach((beat,i)=>{
+      const name=A.RHYTHMS[i].name+' in '+bar;
+      want(beat.length===4*bar&&beat.every(x=>['.','B','Pf','K','t','tss'].includes(x)),name+': invalid beat pattern');
+      jobs.push([name,{part:'beat',voice:A.SINGERS.bruno,tune,bpm:tune.bpm,beat}]);
+    });
+  }
   for(const[k,t]of Object.entries(tunes))for(const p in A.PARTS)jobs.push([`${k}, ${p}`,{part:p,tune:t,bpm:t.bpm,text:t.words||'we made this tune ourselves\nand now it is stuck in your head',voice:A.SINGERS[A.PARTS[p][1]]||{},beat:(A.BEATS[t.bar]||[])[0],seat:0}]);
   for(const[k,v]of Object.entries(A.SINGERS)){
     for(const[m,{name,pitch,pace,...o}]of Object.entries(A.MOODS))jobs.push([`${k} says it, ${m}`,{part:'say',once:1,bpm:100,text:'hello there my friend',pace,voice:{...v,...o,say:v.say*pitch}}]);
@@ -28,9 +36,10 @@ if(isMainThread){
     const t=s&&(s.tune==='mine'?A.cleanTune(s.custom)&&A.buildTune(s.custom):A.TUNES[s.tune]);
     if(!t||!s.singers?.length){bad.push(`example "${x.name}": the song could not be read`);continue}
     want(s.text.length<=260,`example "${x.name}": more than 260 letters`);want([undefined,.82,1,1.2].includes(s.speed),`example "${x.name}": speed must be 0.82, 1 or 1.2`);want(!s.talk?.mood||A.MOODS[s.talk.mood],`example "${x.name}": no such mood`);
+    want(!x.open||read('index.html').includes(`id="${x.open[0]}"`),`example "${x.name}": nothing on the page is called ${x.open?.[0]}`);
     for(const v of s.singers){const wild=/^(cat|elephant)$/.test(v.part);if(!A.PARTS[v.part]||!wild&&!A.SINGERS[v.who]){bad.push(`example "${x.name}": unknown part or singer ${v.part} ${v.who}`);continue}
       want((v.own||'').length<=160,`example "${x.name}": a singer has more than 160 letters`);
-      jobs.push([`example "${x.name}", ${v.part}`,{part:v.part,tune:t,bpm:Math.round(t.bpm*(s.speed||1)),text:v.own||s.text,voice:wild?{}:A.SINGERS[v.who],beat:A.BEATS[t.bar][s.beat||0],seat:0}])}}
+      jobs.push([`example "${x.name}", ${v.part}`,{part:v.part,tune:t,bpm:Math.round(t.bpm*(s.speed||1)),text:v.own||s.text,voice:wild?{}:A.SINGERS[v.who],beat:A.BEATS[t.bar][v.beat??s.beat??0],seat:0}])}}
   const total=jobs.length,n=Math.max(1,Math.min(6,os.cpus().length>>1));let open=n;
   const wasm=new WebAssembly.Module(fs.readFileSync(path.join(root,'chimera.wasm')));
   for(let i=0;i<n;i++){const w=new Worker(__filename,{workerData:wasm}),next=()=>{const j=jobs.shift();j?w.postMessage(j):w.terminate()};

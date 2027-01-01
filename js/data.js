@@ -26,7 +26,20 @@ const SINGERS={
  tot:{name:'Sunflower Tot',female:0,child:1,length:1,mid:70,say:260,tension:.5,air:.2,rough:.05,bright:.3,rate:6,vib:0},
  squeak:{name:'Mostly Shrimp',female:0,child:1,length:.76,mid:75,say:340,tension:.5,air:.1,rough:.05,bright:.5,rate:6.4,vib:8}};
 const PARTS={lead:['Melody','ada'],high:['High harmony','pip'],low:['Low harmony','theo'],bass:['Bass','ogre'],ooh:['Oohs and aahs','tot'],bom:['Bom doo doo','ogre'],echo:['Echo','squeak'],say:['Talking','squeak'],beat:['Beatbox','bruno'],cat:['Cat, extra ears','cat'],elephant:['Two-trunk elephant','elephant']};
-const BEATS={4:['B . t . Pf . t . B . t B Pf . t t'.split(' '),'B . t . B . tss . B . t . B . tss .'.split(' ')],3:['B . . . t . . . t . . .'.split(' '),'B . . t Pf . t . K . t .'.split(' ')]};
+// Pattern indices travel in links. Keep the original two first and append new ones.
+// Each group of four steps lasts one beat. Dots are rests.
+const RHYTHMS=[
+  {name:'Classic',       4:'B . t .  Pf . t .  B . t B  Pf . t t',  3:'B . . .  t . . .   t . . .'},
+  {name:'Stomp',         4:'B . t .  B . tss . B . t .  B . tss .',3:'B . . t  Pf . t .  K . t .'},
+  {name:'Half time',     4:'B . . .  t . B .   Pf . . . t . tss .',3:'B . . .  . . Pf .  . . tss .'},
+  {name:'Skip step',     4:'B . . t  K . B .   . t B .  K . . t',  3:'B . . t  K . B .   . t K .'},
+  {name:'Double time',   4:'B t Pf t B B K t   B t Pf t B t K t',  3:'B t K t  B t Pf t  B B K t'},
+  {name:'Offbeat hiss',  4:'B . tss . . . tss . B . tss . . . tss .',3:'B . tss . . . tss . . . tss .'},
+  {name:'Kick only',     4:'B . . .  . . B .   B . . .  . . . .',  3:'B . . .  . . . .   . . B .'},
+  {name:'Snare only',    4:'. . . .  Pf . . .  . . . .  K . . .',  3:'. . . .  Pf . . .  K . . .'},
+  {name:'Hi-hats only',  4:'. . t .  . . t .   . . t .  . t tss .',3:'. . t .  . . t .   . t tss .'}
+];
+const BEATS=Object.fromEntries([3,4].map(bar=>[bar,RHYTHMS.map(r=>r[bar].split(/\s+/))]));
 // How "Just say it" sounds. pitch and pace multiply the singer's own; the rest replace the singer's settings.
 const MOODS={plain:{name:'Plain',pitch:1,pace:1},excited:{name:'Excited',pitch:1.35,pace:1.25,tension:.7,bright:.7},sleepy:{name:'Sleepy',pitch:.82,pace:.7,air:.6,tension:.3},breathy:{name:'Breathy',pitch:.95,pace:.9,air:1,tension:.2},grumpy:{name:'Grumpy',pitch:.75,pace:.95,rough:.7,tension:.75}};
 // Home-made tunes: each line is 16 half-beat steps holding a MIDI note, or 0 to hold the note before.
@@ -50,12 +63,23 @@ function buildTune(c){
 }
 // One-click songs. To add one, make a song on the page, press "Copy link to this song", and add
 // {name:'Its name',link:'the link you copied'}. Or write it out by hand like these.
+// about says what it shows off. open is the id of the control to take people to, and the words on that button. Both are optional.
 const EXAMPLES=[
-  {name:'The full choir',song:{tune:'joyful',text:TUNES.joyful.words,singers:[{part:'lead',who:'ada'},{part:'high',who:'pip'},{part:'low',who:'theo'},{part:'bass',who:'ogre'},{part:'ooh',who:'tot'}]}},
-  {name:'Ode to slop',song:{tune:'ode',text:'Joyful, joyful, we are sloppy\nmade of paint and made of air\nExtra fingers, wonky voices\nsinging like we do not care',singers:[{part:'lead',who:'bruno'},{part:'high',who:'ada'},{part:'low',who:'theo'},{part:'bass',who:'ogre'},{part:'ooh',who:'tot'},{part:'beat',who:'squeak',vol:.7}]}},
-  {name:'Cat trouble',song:{tune:'playful',speed:1.2,text:TUNES.playful.words,singers:[{part:'lead',who:'pip'},{part:'cat'},{part:'low',who:'bruno'},{part:'bom',who:'ogre'},{part:'beat',who:'theo'}]}},
-  {name:'Beatbox stomp',song:{tune:'stomp',beat:1,text:TUNES.stomp.words,singers:[{part:'beat',who:'bruno',vol:1.2},{part:'bom',who:'ogre'},{part:'lead',who:'theo'},{part:'echo',who:'squeak'}]}},
-  {name:'Unwanted party',song:{tune:'birthday',text:TUNES.birthday.words,singers:[{part:'elephant'},{part:'lead',who:'ada',vol:.7},{part:'low',who:'theo',vol:.7},{part:'say',who:'ogre',vol:1.3,own:'I said no party\nwho are these people\nplease stop singing\nis there cake'}],talk:{mood:'grumpy'}}},
-  {name:'Sad about the fridge',song:{tune:'somber',speed:.82,text:TUNES.somber.words,singers:[{part:'lead',who:'ogre'},{part:'ooh',who:'pip'},{part:'high',who:'ada',vol:.7}],talk:{mood:'sleepy'}}},
-  {name:'Pond lullaby',song:{tune:'mine',speed:.82,text:'Go to sleep you muddy moon\nall the frogs will join in soon',custom:{lines:[[67,0,0,0,64,0,67,0,72,0,0,0,69,0,67,0],[65,0,0,0,64,0,62,0,64,0,62,0,60,0,0,0]]},singers:[{part:'lead',who:'pip'},{part:'low',who:'theo'},{part:'ooh',who:'tot'},{part:'bass',who:'ogre'}]}},
+  {name:'The full choir',about:'Five singers, five different parts, one set of words.',open:['crew','Change the singers'],
+    song:{tune:'joyful',text:TUNES.joyful.words,singers:[{part:'lead',who:'ada'},{part:'high',who:'pip'},{part:'low',who:'theo'},{part:'bass',who:'ogre'},{part:'ooh',who:'tot'}]}},
+  {name:'Ode to slop',about:'A famous tune with words nobody asked for.',open:['text','Write your own words'],
+    song:{tune:'ode',text:'Joyful, joyful, we are sloppy\nmade of paint and made of air\nExtra fingers, wonky voices\nsinging like we do not care',singers:[{part:'lead',who:'bruno'},{part:'high',who:'ada'},{part:'low',who:'theo'},{part:'bass',who:'ogre'},{part:'ooh',who:'tot'},{part:'beat',who:'squeak',vol:.7}]}},
+  {name:'Cat trouble',about:'Animals can join in too. So can an elephant.',open:['crew','Add a creature'],
+    song:{tune:'playful',speed:1.2,text:TUNES.playful.words,singers:[{part:'lead',who:'pip'},{part:'cat'},{part:'low',who:'bruno'},{part:'bom',who:'ogre'},{part:'beat',who:'theo'}]}},
+  {name:'Beatbox trio',about:'One creature each on kick, snare and hi-hats. Tap them to hear each part.',open:['crew','Change the beats'],
+    song:{tune:'stomp',text:TUNES.stomp.words,singers:[
+    {part:'beat',who:'bruno',beat:6},{part:'beat',who:'theo',beat:7,vol:.8},{part:'beat',who:'pip',beat:8,vol:.55}]}},
+  {name:'Beatbox stomp',about:'A beat and a bom doo doo underneath, and an echo that is always late.',open:['crew','Change who does what'],
+    song:{tune:'stomp',beat:1,text:TUNES.stomp.words,singers:[{part:'beat',who:'bruno',vol:1.2},{part:'bom',who:'ogre'},{part:'lead',who:'theo'},{part:'echo',who:'squeak'}]}},
+  {name:'Unwanted party',about:'One of them is talking over the others, with words of his own.',open:['crew','Give someone their own words'],
+    song:{tune:'birthday',text:TUNES.birthday.words,singers:[{part:'elephant'},{part:'lead',who:'ada',vol:.7},{part:'low',who:'theo',vol:.7},{part:'say',who:'ogre',vol:1.3,own:'I said no party\nwho are these people\nplease stop singing\nis there cake'}],talk:{mood:'grumpy'}}},
+  {name:'Sad about the fridge',about:'Slow a song down and it gets gloomy by itself.',open:['speed','Change the speed'],
+    song:{tune:'somber',speed:.82,text:TUNES.somber.words,singers:[{part:'lead',who:'ogre'},{part:'ooh',who:'pip'},{part:'high',who:'ada',vol:.7}],talk:{mood:'sleepy'}}},
+  {name:'Pond lullaby',about:'This tune was painted by hand.',open:['maker','Paint your own'],
+    song:{tune:'mine',speed:.82,text:'Go to sleep you muddy moon\nall the frogs will join in soon',custom:{lines:[[67,0,0,0,64,0,67,0,72,0,0,0,69,0,67,0],[65,0,0,0,64,0,62,0,64,0,62,0,60,0,0,0]]},singers:[{part:'lead',who:'pip'},{part:'low',who:'theo'},{part:'ooh',who:'tot'},{part:'bass',who:'ogre'}]}},
 ];

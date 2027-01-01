@@ -29,6 +29,25 @@ const own=t=>`{const o=$('cards').querySelector('[data-k=own]');o.value=${JSON.s
 const stored=`return JSON.parse(localStorage.getItem('creature-choir')).text`;
 
 const flows={
+  async 'advanced tools and beatbox'(url){const p=await open(url);try{
+    const patterns=()=>p.ev(`return Array.from($('cards').querySelectorAll('[data-k=beat]'),q=>q.selectedOptions[0].textContent).join('|')`);
+    check(await p.ev(`const r=$('try').querySelector('button').getBoundingClientRect();return $('advanced').hidden&&$('play').offsetWidth>0&&$('mix').offsetWidth>0&&r.height>0&&r.top<$('text').getBoundingClientRect().top`),'examples come first, with the basics below and Advanced closed');
+    check(await p.ev(`${type('a little rhythm')}$('more').click();return !$('advanced').hidden&&$('more').getAttribute('aria-expanded')==='true'&&$('text').value==='a little rhythm'`),'Advanced opens without losing edits');
+    await p.ev(`$('crew').open=true;$('add').querySelector('[data-p=beat]').click();`);
+    check(await patterns()==='Classic|Hi-hats only','adding a second beatboxer gives it a separate part');
+    await p.ev(`const q=$('cards').querySelector('[data-k=beat]');q.value='6';q.dispatchEvent(new Event('change',{bubbles:true}));
+      $('tune').value='birthday';$('tune').dispatchEvent(new Event('change'));$('share').click()`);
+    check(await patterns()==='Kick only|Hi-hats only','changing one part and the meter keeps both choices');
+    const link=await p.ev('return window.copied');
+    check(await p.go(link)&&await patterns()==='Kick only|Hi-hats only','a shared link plays both parts in triple time');
+    await p.ev(`$('save').click()`);
+    await p.ev(`$('mix').click();$('songs').querySelector('button').click()`);
+    check(await patterns()==='Kick only|Hi-hats only','the shelf restores both beats');
+    const old={tune:'stomp',text:'old song',beat:1,singers:[{who:'pip',part:'beat',vol:1}]};
+    check(await p.go(url+'#song='+Buffer.from(JSON.stringify(old)).toString('base64url'))&&await patterns()==='Stomp','older links keep the original beat');
+    check(await p.ev(`$('tune').value='mine';$('tune').dispatchEvent(new Event('change'));
+      return !$('advanced').hidden&&$('maker').open&&$('grid').offsetWidth>0`),'My own tune opens the editor in Advanced');
+  }finally{await p.close()}},
   async 'play uses what is typed'(url){const p=await open(url);try{
     for(const[id,name]of[['play','Play'],['build','Build up'],['make','Sing these words']]){
       // the starting choir has two singers without words; only those may start before the new words are learned
@@ -57,13 +76,16 @@ const flows={
     const state=()=>p.ev(`return[$('text').value,$('tune').value,...[...$('cards').querySelectorAll('select,input')].map(x=>x.value)].join('|')`);
     check(names.length>0&&!names.includes('Back to my song'),`${names.length} examples on offer`);
     await p.ev(`${type('my precious song')}${own('ribbit')}`);const mine=await state();
-    for(const n of names){await press(n);check(await p.until(/Everyone is singing/),`"${n}" sings`)}
+    for(const n of names){await press(n);check(await p.until(/Everyone is singing/),`"${n}" sings`);
+      const went=await p.ev(`const b=$('about').querySelector('button');if(!b)return'nowhere';const at=$(b.dataset.open);if($('advanced').hidden===false)$('more').click();b.click();return at.contains(document.activeElement)&&at.offsetWidth>0&&(at.tagName!=='DETAILS'||at.open)`);check(went===true||went==='nowhere',`"${n}" leads to its tool`)}
     await press('Back to my song');check(await state()===mine,'back to my song, after trying them all');check(await p.until(/Everyone is singing/),'and it sings');
     check(!await p.ev(`return $('try').textContent.includes('Back to')`),'the way back is then put away');
   }finally{await p.close()}},
   async 'voice lists'(url){const p=await open(url);try{
     const keys=()=>p.ev(`return $('keynote').textContent`),ready=async()=>{for(let i=0;i<150&&!/^Ready/.test(await keys());i++)await wait(100);return /^Ready/.test(await keys())};
-    await p.ev(`$('live').open=true`);check(await ready(),'the live keys get ready');
+    await p.ev(`$('more').click();$('live').open=true`);check(await ready(),'the live keys get ready');
+    check(await p.ev(`$('more').click();window.dispatchEvent(new KeyboardEvent('keydown',{key:'a'}));return !$('keys').querySelector('.on')`),'hidden live keys ignore typing');
+    await p.ev(`$('more').click()`);
     const r=await p.ev(`const ids=[$('speaker').value,$('player').value];const w=$('cards').querySelector('[data-k=who]');w.value='ogre';w.dispatchEvent(new Event('change',{bubbles:true}));return['speaker','player'].map((i,k)=>$(i).selectedOptions[0].textContent+($(i).value===ids[k]))`);
     check(r.join()==='Lord Loaftrue,Lord Loaftrue','both lists follow a changed creature and keep the choice');
     check(/^Learning/.test(await keys())&&await ready(),'the live keys load the new voice');

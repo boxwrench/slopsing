@@ -4,13 +4,24 @@ const calm=matchMedia('(prefers-reduced-motion:reduce)').matches,say=s=>$('statu
 const BEAST={cat:{name:'Cat'},elephant:{name:'Elephant'}};
 const LOUD={lead:1,high:.55,low:.6,bass:.8,ooh:.38,bom:.6,echo:.35,say:.75,beat:1,cat:.5,elephant:.5},MAX=8;
 let uid=1;
-const singer=(part,who)=>({id:uid++,part,who:who||PARTS[part][1],own:'',vol:1,mute:false,solo:false});
-const starter=()=>({tune:'auld',custom:null,talk:{mood:'plain',pitch:1,pace:1},speed:1,text:TUNES.auld.words,singers:[singer('lead'),singer('low'),singer('high'),singer('bass'),singer('ooh'),singer('beat')],beat:0});
+const singer=(part,who)=>({id:uid++,part,who:who||PARTS[part][1],own:'',beat:part==='beat'?0:undefined,vol:1,mute:false,solo:false});
+const starter=()=>({tune:'auld',custom:null,talk:{mood:'plain',pitch:1,pace:1},speed:1,text:TUNES.auld.words,singers:[singer('lead'),singer('low'),singer('high'),singer('bass'),singer('ooh'),singer('beat')]});
 // anything loaded from storage or the shelf is checked field by field
 function clean(s){
   const custom=cleanTune(s?.custom),t=k=>k==='mine'&&custom||Object.hasOwn(TUNES,k)?k:'auld',near1=x=>[.75,1,1.3].includes(+x)?+x:1;if(!s||!Array.isArray(s.singers))return null;
-  const list=s.singers.slice(0,MAX).filter(v=>v&&Object.hasOwn(PARTS,v.part)).map(v=>{const q=singer(v.part,Object.hasOwn(SINGERS,v.who)?v.who:undefined);q.own=String(v.own||'').slice(0,160);q.vol=clamp(+v.vol||0,0,1.5);q.mute=!!v.mute;return q});
-  return{tune:t(s.tune),custom,talk:{mood:Object.hasOwn(MOODS,s.talk?.mood)?s.talk.mood:'plain',pitch:near1(s.talk?.pitch),pace:near1(s.talk?.pace)},speed:[.82,1,1.2].includes(+s.speed)?+s.speed:1,text:String(s.text||'').slice(0,260),singers:list,beat:s.beat?1:0};
+  const list=s.singers.slice(0,MAX).filter(v=>v&&Object.hasOwn(PARTS,v.part)).map(v=>{
+    const q=singer(v.part,Object.hasOwn(SINGERS,v.who)?v.who:undefined);
+    if(q.part==='beat'){
+      // Older songs had one shared beat for the whole choir.
+      const beat=v.beat??s.beat;
+      q.beat=Number.isInteger(beat)&&RHYTHMS[beat]?beat:0;
+    }
+    q.own=String(v.own||'').slice(0,160);
+    q.vol=clamp(+v.vol||0,0,1.5);
+    q.mute=!!v.mute;
+    return q;
+  });
+  return{tune:t(s.tune),custom,talk:{mood:Object.hasOwn(MOODS,s.talk?.mood)?s.talk.mood:'plain',pitch:near1(s.talk?.pitch),pace:near1(s.talk?.pace)},speed:[.82,1,1.2].includes(+s.speed)?+s.speed:1,text:String(s.text||'').slice(0,260),singers:list};
 }
 // a shared song travels inside the link itself, after #song=
 const toLink=o=>btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(o)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
@@ -42,7 +53,7 @@ function pump(){for(const k of workers)if(k.free&&queue.length){const j=queue.sh
 const moody=v=>{const{name,pitch,pace,...m}=MOODS[song.talk.mood];return{...v,...m,say:v.say*pitch*song.talk.pitch}};
 const WORDLESS=/^(ooh|bom|beat|cat|elephant)$/;
 function jobOf(v){const own=v.own.trim(),words=WORDLESS.test(v.part)?'':own||song.text;
-  return{part:v.part,tune:T(),bpm:bpm(),text:words,voice:v.part==='cat'||v.part==='elephant'?{}:v.part==='say'?moody(SINGERS[v.who]):SINGERS[v.who],seat:v.part==='ooh'?song.singers.filter(s=>s.part==='ooh').indexOf(v)%2:0,beat:BEATS[T().bar][song.beat]}}
+  return{part:v.part,tune:T(),bpm:bpm(),text:words,voice:v.part==='cat'||v.part==='elephant'?{}:v.part==='say'?moody(SINGERS[v.who]):SINGERS[v.who],seat:v.part==='ooh'?song.singers.filter(s=>s.part==='ooh').indexOf(v)%2:0,beat:v.part==='beat'?BEATS[T().bar][v.beat]:undefined}}
 function render(job,first){const key=JSON.stringify(job);let p=cache.get(key);if(p){cache.delete(key);cache.set(key,p);return p}
   p=new Promise((res,rej)=>{const j={job,res,rej,key};first?queue.unshift(j):queue.push(j)});p.once=job.once;cache.set(key,p);p.then(r=>{p.fin=true;r.key=key},()=>cache.delete(key));while(cache.size>26)cache.delete(cache.keys().next().value);if(booted)pump();return p}
 
@@ -90,10 +101,37 @@ function start(build){if(!readWords())return;audio();playing=true;building=build
 function stop(){playing=false;building=0;$('play').textContent='Play';halt();say('Stopped.')}
 $('play').onclick=()=>playing?stop():start();$('build').onclick=()=>start(true);
 
+/* Advanced stays out of the way until asked for */
+function advanced(show){
+  $('advanced').hidden=!show;
+  $('more').setAttribute('aria-expanded',String(show));
+  if(show)tuneKeys();else[...held.keys()].forEach(lift);
+}
+$('more').onclick=()=>advanced($('advanced').hidden);
+// take somebody to a tool, opening whatever it is inside
+function reveal(id){
+  const at=$(id),fold=at.tagName==='DETAILS';
+  if(fold){advanced(true);at.open=true}
+  (fold?at.querySelector('summary'):at).focus({preventScroll:true});
+  at.scrollIntoView({block:fold?'start':'center',behavior:calm?'auto':'smooth'});
+}
+
 /* words and tune */
-function form(){forget();$('tune').value=song.tune;$('speed').value=String(song.speed);$('text').value=song.text;for(const k of['mood','pitch','pace'])$(k).value=String(song.talk[k]);grid()}
+function form(){forget();$('about').textContent='';$('tune').value=song.tune;$('speed').value=String(song.speed);$('text').value=song.text;for(const k of['mood','pitch','pace'])$(k).value=String(song.talk[k]);grid()}
 $('tune').innerHTML=Object.entries(TUNES).map(([k,t])=>`<option value="${k}">${t.name}</option>`).join('')+'<option value="mine">My own tune</option>';
-$('tune').onchange=e=>{forget();const was=T().words;if(e.target.value==='mine'){song.custom||=FIRST_TUNE();$('maker').open=true;grid()}song.tune=e.target.value;if(T().words&&$('text').value.trim()===was){song.text=T().words;$('text').value=song.text}else song.text=$('text').value;changed()};
+$('tune').onchange=e=>{
+  forget();
+  const was=T().words;
+  if(e.target.value==='mine'){
+    song.custom||=FIRST_TUNE();
+    grid();
+    reveal('maker');
+  }
+  song.tune=e.target.value;
+  if(T().words&&$('text').value.trim()===was)$('text').value=T().words;
+  song.text=$('text').value;
+  changed();
+};
 $('speed').onchange=e=>{song.speed=+e.target.value;changed()};
 const changed=()=>{sync(false);cards()};
 $('make').onclick=()=>{if(!readWords())return;audio();if(!playing){playing=true;$('play').textContent='Stop';T0=ctx.currentTime+.1;building=0;sync(true)}else sync(false)};
@@ -109,24 +147,40 @@ $('talk').onclick=async()=>{const text=$('text').value.trim();if(!text){say('Typ
 let talking=null;
 const pick=a=>a[Math.random()*a.length|0];
 $('mix').onclick=()=>{const S=Object.keys(SINGERS),deep=['ogre','bruno','theo'],bits=['high','low','ooh','echo','say','cat','elephant','bom'].sort(()=>Math.random()-.5).slice(0,3+(Math.random()*2|0));
-  const low=bits.includes('bom')?[]:['bass'];song.singers=['lead',...bits,...low,'beat'].map(p=>singer(p,p==='bass'||p==='bom'?pick(deep):SINGERS[PARTS[p][1]]?pick(S):undefined));song.beat=Math.random()*2|0;results.clear();cards();sync(false)};
+  const low=bits.includes('bom')?[]:['bass'];song.singers=['lead',...bits,...low,'beat'].map(p=>singer(p,p==='bass'||p==='bom'?pick(deep):SINGERS[PARTS[p][1]]?pick(S):undefined));song.singers.at(-1).beat=Math.random()*6|0;results.clear();cards();sync(false)};
 
 /* singer cards */
 const beast=v=>v.part==='cat'||v.part==='elephant',lookId=v=>beast(v)?v.part:v.who;
+// Start extra beatboxers on complementary percussion parts.
+function nextBeat(){
+  const used=song.singers.filter(v=>v.part==='beat').map(v=>v.beat);
+  return used.length?[8,7,6].find(i=>!used.includes(i))??0:0;
+}
 function cards(){
   $('cards').innerHTML=song.singers.map((v,i)=>{const o=(m,s,f)=>Object.entries(m).filter(f||(()=>1)).map(([k,x])=>`<option value="${k}"${k===s?' selected':''}>${x.name||x[0]}</option>`).join('');
     return`<div class="card${level(v)?'':' off'}" data-i="${i}"><div class="two">${beast(v)?`<p style="align-self:center">${BEAST[v.part].name}</p>`:`<select id="who${v.id}" data-k="who" aria-label="Creature">${o(SINGERS,v.who)}</select>`}<select id="part${v.id}" data-k="part" aria-label="Part">${o(PARTS,v.part)}</select></div>
-    ${/^(lead|high|low|bass|echo|say)$/.test(v.part)?`<input id="own${v.id}" data-k="own" maxlength="160" value="${esc(v.own)}" placeholder="Own words (optional)" aria-label="Own words for this singer">`:v.part==='beat'?`<button data-b="beat">Change the beat</button>`:''}
+    ${/^(lead|high|low|bass|echo|say)$/.test(v.part)?`<input id="own${v.id}" data-k="own" maxlength="160" value="${esc(v.own)}" placeholder="Own words (optional)" aria-label="Own words for this singer">`:v.part==='beat'?`<select data-k="beat" aria-label="Beatbox pattern for singer ${i+1}">${o(RHYTHMS,String(v.beat))}</select>`:''}
     <input id="vol${v.id}" type="range" data-k="vol" min="0" max="1.5" step="0.05" value="${v.vol}" aria-label="Volume"><div class="row"><button data-b="mute" class="${v.mute?'on':''}" aria-pressed="${v.mute}">Hush</button><button data-b="solo" class="${v.solo?'on':''}" aria-pressed="${v.solo}">Solo</button><button data-b="x">Remove</button></div></div>`}).join('');
   people();
   $('add').querySelectorAll('button').forEach(b=>b.disabled=song.singers.length>=MAX)}
 function marks(){$('cards').querySelectorAll('.card').forEach((c,i)=>{const v=song.singers[i];c.classList.toggle('off',!level(v));for(const k of['mute','solo']){const b=c.querySelector(`[data-b=${k}]`);b.classList.toggle('on',v[k]);b.setAttribute('aria-pressed',v[k])}})}
 $('cards').oninput=e=>{if(e.target.dataset.k==='own')forget();const v=song.singers[e.target.closest('.card')?.dataset.i];if(v&&e.target.dataset.k==='vol'){v.vol=+e.target.value;gains();keep()}};
-$('cards').onchange=e=>{const v=song.singers[e.target.closest('.card')?.dataset.i],k=e.target.dataset.k;if(!v||k==='vol'||!k)return;v[k]=e.target.value;if(k==='part'){if(beast(v))v.who=v.part;else if(!SINGERS[v.who])v.who=PARTS[v.part][1];cards()}else if(k==='who')people();sync(false)};
+$('cards').onchange=e=>{
+  const v=song.singers[e.target.closest('.card')?.dataset.i],k=e.target.dataset.k;
+  if(!v||k==='vol'||!k)return;
+  if(k==='part')v.beat=e.target.value==='beat'?nextBeat():undefined;
+  v[k]=k==='beat'?+e.target.value:e.target.value;
+  if(k==='part'){
+    if(beast(v))v.who=v.part;
+    else if(!SINGERS[v.who])v.who=PARTS[v.part][1];
+    cards();
+  }else if(k==='who')people();
+  sync(false);
+};
 $('cards').onclick=e=>{const b=e.target.dataset.b,i=e.target.closest('.card')?.dataset.i,v=song.singers[i];if(!b||!v)return;
-  if(b==='x'){song.singers.splice(i,1);cards();sync(false);return}if(b==='beat'){song.beat=1-song.beat;sync(false);return}v[b]=!v[b];building=0;gains();marks();keep()};
+  if(b==='x'){song.singers.splice(i,1);cards();sync(false);return}v[b]=!v[b];building=0;gains();marks();keep()};
 $('add').insertAdjacentHTML('beforeend',Object.entries(PARTS).map(([k,p])=>`<button data-p="${k}">${p[0]}</button>`).join(''));
-$('add').onclick=e=>{const p=e.target.dataset.p;if(!p||song.singers.length>=MAX)return;building=0;const used=song.singers.map(s=>s.who);let w=PARTS[p][1];if(used.includes(w)&&SINGERS[w])w=Object.keys(SINGERS).find(k=>!used.includes(k)&&(p!=='bass'&&p!=='bom'||SINGERS[k].mid<57))||w;song.singers.push(singer(p,w));cards();sync(false)};
+$('add').onclick=e=>{const p=e.target.dataset.p;if(!p||song.singers.length>=MAX)return;building=0;const used=song.singers.map(s=>s.who);let w=PARTS[p][1];if(used.includes(w)&&SINGERS[w])w=Object.keys(SINGERS).find(k=>!used.includes(k)&&(p!=='bass'&&p!=='bom'||SINGERS[k].mid<57))||w;const v=singer(p,w);if(p==='beat')v.beat=nextBeat();song.singers.push(v);cards();sync(false)};
 addEventListener('keydown',e=>{if(/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName)||e.ctrlKey||e.metaKey||e.altKey)return;const v=song.singers[+e.key-1];if(v){v.mute=!v.mute;building=0;gains();marks();keep()}});
 
 /* picture: one head in a 640 x 520 space; m = {c,th,lip,amp,shut} */
@@ -195,7 +249,7 @@ cv.onclick=e=>{const r=cv.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY
 
 /* shelf and download */
 let db=null,shelf=[];
-const pack=()=>({tune:song.tune,custom:song.custom,talk:song.talk,speed:song.speed,text:song.text,beat:song.beat,singers:song.singers.map(({part,who,own,vol,mute})=>({part,who,own,vol,mute}))});
+const pack=()=>({tune:song.tune,custom:song.custom,talk:song.talk,speed:song.speed,text:song.text,singers:song.singers.map(({part,who,own,vol,mute,beat})=>({part,who,own,vol,mute,beat}))});
 function books(){const u=$('songs');u.replaceChildren(...shelf.map(s=>{const li=document.createElement('li'),d=document.createElement('div'),sm=document.createElement('small'),o=document.createElement('button'),x=document.createElement('button');d.textContent=String(s.title||'Untitled').slice(0,50);sm.textContent=`${s.by?'by '+String(s.by).slice(0,30)+', ':''}${Object.hasOwn(TUNES,s.song?.tune)?TUNES[s.song.tune].name:s.song?.tune==='mine'?'own tune':'song'}`;d.append(sm);o.textContent='Open';x.textContent='Delete';
   o.onclick=()=>{const c=clean(s.song);if(!c){say('That song could not be opened.');return}perform(c);scrollTo({top:0,behavior:calm?'auto':'smooth'})};
   x.onclick=async()=>{if(x.textContent==='Delete'){x.textContent='Sure?';setTimeout(()=>x.textContent='Delete',3000);return}try{await db.doc('songs/'+s.id).delete()}catch{$('shelfnote').textContent='You can play songs here, but only people with edit rights on this page can delete them.'}};li.append(d,o,x);return li}))}
@@ -243,12 +297,14 @@ function perform(c){song=c;results.clear();form();cards();audio();playing=true;b
 
 /* example songs; the song that was there before can be brought back */
 let kept=null,shown='';
-const shows=EXAMPLES.map(x=>({name:x.name,song:x.link?readLink(x.link):clean({...x.song,singers:x.song.singers.map(v=>({vol:1,...v}))})})).filter(x=>x.song);
-const tries=()=>$('try').innerHTML='<b>Try one</b>'+shows.map((x,i)=>`<button data-x="${i}">${esc(x.name)}</button>`).join('')+(kept?'<button data-x="back" class="on">Back to my song</button>':'');
+const shows=EXAMPLES.map(x=>({name:x.name,about:x.about,open:x.open,song:x.link?readLink(x.link):clean({...x.song,singers:x.song.singers.map(v=>({vol:1,...v}))})})).filter(x=>x.song);
+const tries=()=>$('try').innerHTML=(kept?'<button data-x="back" class="on">Back to my song</button>':'')+shows.map((x,i)=>`<button data-x="${i}">${esc(x.name)}</button>`).join('');
 $('try').onclick=e=>{const x=e.target.dataset.x;if(x===undefined)return;
   if(x==='back'){const c=clean(kept);kept=null;shown='';tries();perform(c);return}
   song.text=$('text').value.trim();if(JSON.stringify(pack())!==shown)kept=pack();
-  perform(clean(shows[x].song));shown=JSON.stringify(pack());tries();$('try').querySelector(`[data-x="${x}"]`).focus({preventScroll:true})};
+  perform(clean(shows[x].song));shown=JSON.stringify(pack());tries();$('try').querySelector(`[data-x="${x}"]`).focus({preventScroll:true});
+  const{about,open}=shows[x];if(about)$('about').innerHTML=`<span>${esc(about)}</span>`+(open?`<button data-open="${esc(open[0])}">${esc(open[1])}</button>`:'')};
+$('about').onclick=e=>{if(e.target.dataset.open)reveal(e.target.dataset.open)};
 tries();
 
 /* share */
@@ -281,7 +337,7 @@ $('roll').onclick=()=>{const five=[60,62,64,67,69,72,74],n=linesNow().length;let
 const KEYS='awsedftgyhujk',BLACK=[1,3,6,8,10],NOTE=['C','C sharp','D','D sharp','E','F','F sharp','G','G sharp','A','A sharp','B','C'];
 let keyset=null;const held=new Map(),sets=new Map();
 $('keys').innerHTML=NOTE.map((n,i)=>`<button data-key="${i}" class="${BLACK.includes(i)?'black':''}" aria-label="${n}"><span>${KEYS[i].toUpperCase()}</span></button>`).join('');
-function tuneKeys(){if(!$('live').open)return;const v=chosen('player'),who=v?.who||'ada',text=$('sound').value,id=who+'|'+text,voice=SINGERS[who],shift=12*Math.round((voice.mid-66)/12);
+function tuneKeys(){if($('advanced').hidden||!$('live').open)return;const v=chosen('player'),who=v?.who||'ada',text=$('sound').value,id=who+'|'+text,voice=SINGERS[who],shift=12*Math.round((voice.mid-66)/12);
   if(sets.has(id)){keyset=sets.get(id);ready();return}
   // notes still waiting for a singer nobody is playing any more can go
   for(let i=queue.length;i--;)if(queue[i].job.part==='note')queue.splice(i,1);for(const[k,s]of sets)if(s.some(r=>!r))sets.delete(k);
@@ -294,7 +350,7 @@ const keyOf=e=>e.target.closest('[data-key]')?.dataset.key,touches=new Map();
 $('keys').onpointerdown=e=>{const k=keyOf(e);if(k===undefined)return;touches.set(e.pointerId,+k);press(+k)};
 for(const t of['pointerup','pointercancel'])addEventListener(t,e=>{if(touches.has(e.pointerId)){lift(touches.get(e.pointerId));touches.delete(e.pointerId)}});
 $('keys').onclick=e=>{const k=keyOf(e);if(k!==undefined&&e.detail===0){press(+k);setTimeout(()=>lift(+k),600)}};
-addEventListener('keydown',e=>{if(e.repeat||!$('live').open||/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName)||e.ctrlKey||e.metaKey||e.altKey)return;const i=KEYS.indexOf(e.key.toLowerCase());if(i>=0)press(i)});
+addEventListener('keydown',e=>{if(e.repeat||$('advanced').hidden||!$('live').open||/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName)||e.ctrlKey||e.metaKey||e.altKey)return;const i=KEYS.indexOf(e.key.toLowerCase());if(i>=0)press(i)});
 addEventListener('keyup',e=>{const i=KEYS.indexOf(e.key.toLowerCase());if(i>=0)lift(i)});addEventListener('blur',()=>[...held.keys()].forEach(lift));
 $('live').ontoggle=tuneKeys;$('player').onchange=$('sound').onchange=tuneKeys;
 
