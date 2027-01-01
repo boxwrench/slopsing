@@ -24,7 +24,7 @@ function choirWorker(){
       const syl=held?{text:'~',onset:[],nucleus:s.nucleus,coda:[],melisma:true,wordEnd:s.wordEnd,phraseEnd:false,...(s.offglideShare!==undefined?{offglideShare:s.offglideShare}:{})}:{...s,phraseEnd:false};
       if(j===m-1)syl.phraseEnd=true;return{...q,syl}});
   }
-  const SAY={auld:'old',syne:'sign',"o'":'of'};
+  const SAY={auld:'old',syne:'sign',"o'":'of',"op'ning":'ope ning'};
   const spoken=t=>t.replace(/[\w']+/g,w=>SAY[w.toLowerCase()]||w);
   function linesOf(text,P){
     const raw=text.split(/[\n/]+/).map(s=>s.trim()).filter(Boolean),syl=raw.map(l=>call('lyricsToSyllables',{text:spoken(l)})).filter(l=>l.length);

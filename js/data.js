@@ -6,6 +6,9 @@ const TUNES={
  birthday:{name:'Happy Birthday',bpm:112,bar:3,pickup:1,words:'Happy birthday to you\nHappy birthday to you\nHappy birthday dear friend\nHappy birthday to you',
   phrases:[[[60,.75],[60,.25],[62,1],[60,1],[65,1],[64,2]],[[60,.75],[60,.25],[62,1],[60,1],[67,1],[65,2]],[[60,.75],[60,.25],[72,1],[69,1],[65,1],[64,1],[62,1]],[[70,.75],[70,.25],[69,1],[65,1],[67,1],[65,2]]],
   chords:[[5,'M',1],[5,'M',3],[0,'M',3],[0,'M',3],[5,'M',3],[5,'M',3],[10,'M',3],[5,'M',2],[0,'M',1],[5,'M',2]]},
+ ode:{name:'Ode to Joy',bpm:120,bar:4,pickup:0,words:'Joyful, joyful, we adore thee\nGod of glory, Lord of love\nHearts unfold like flow\'rs before thee\nOp\'ning to the sun above',
+  phrases:[[[64,1],[64,1],[65,1],[67,1],[67,1],[65,1],[64,1],[62,1]],[[60,1],[60,1],[62,1],[64,1],[64,1.5],[62,.5],[62,2]],[[64,1],[64,1],[65,1],[67,1],[67,1],[65,1],[64,1],[62,1]],[[60,1],[60,1],[62,1],[64,1],[62,1.5],[60,.5],[60,2]]],
+  chords:[[0,'M',4],[0,'M',2],[7,'M',2],[9,'m',4],[0,'M',2],[7,'M',2],[0,'M',4],[0,'M',2],[7,'M',2],[9,'m',4],[7,'M',2],[0,'M',2]]},
  joyful:{name:'Joyful',bpm:104,bar:4,pickup:0,words:'We made a choir out of thin air\nsing it again like you don\'t care',
   phrases:[[[64,1],[64,1],[67,1],[69,1],[67,1.5],[64,.5],[62,2]],[[60,1],[62,1],[64,1],[67,1],[64,1.5],[62,.5],[60,2]]],chords:[[0,'M',4],[7,'M',4],[9,'m',4],[5,'M',4]]},
  somber:{name:'Somber',bpm:80,bar:4,pickup:0,words:'Nobody left me any pizza\nnow I am singing to the fridge',
@@ -49,6 +52,7 @@ function buildTune(c){
 // {name:'Its name',link:'the link you copied'}. Or write it out by hand like these.
 const EXAMPLES=[
   {name:'The full choir',song:{tune:'joyful',text:TUNES.joyful.words,singers:[{part:'lead',who:'ada'},{part:'high',who:'pip'},{part:'low',who:'theo'},{part:'bass',who:'ogre'},{part:'ooh',who:'tot'}]}},
+  {name:'Ode to slop',song:{tune:'ode',text:'Joyful, joyful, we are sloppy\nmade of paint and made of air\nExtra fingers, wonky voices\nsinging like we do not care',singers:[{part:'lead',who:'bruno'},{part:'high',who:'ada'},{part:'low',who:'theo'},{part:'bass',who:'ogre'},{part:'ooh',who:'tot'},{part:'beat',who:'squeak',vol:.7}]}},
   {name:'Cat trouble',song:{tune:'playful',speed:1.2,text:TUNES.playful.words,singers:[{part:'lead',who:'pip'},{part:'cat'},{part:'low',who:'bruno'},{part:'bom',who:'ogre'},{part:'beat',who:'theo'}]}},
   {name:'Beatbox stomp',song:{tune:'stomp',beat:1,text:TUNES.stomp.words,singers:[{part:'beat',who:'bruno',vol:1.2},{part:'bom',who:'ogre'},{part:'lead',who:'theo'},{part:'echo',who:'squeak'}]}},
   {name:'Unwanted party',song:{tune:'birthday',text:TUNES.birthday.words,singers:[{part:'elephant'},{part:'lead',who:'ada',vol:.7},{part:'low',who:'theo',vol:.7},{part:'say',who:'ogre',vol:1.3,own:'I said no party\nwho are these people\nplease stop singing\nis there cake'}],talk:{mood:'grumpy'}}},
