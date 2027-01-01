@@ -235,10 +235,10 @@ function waft(vw,heard,W,H,line,now,still,name){
   const g=vw.sky.getContext('2d'),s=vw.air,dt=clamp((now-(vw.was??now))/1000,0,.05);vw.was=now;Sky.tune(s,name);g.lineCap='round';
   let dabs;
   // with reduced motion nothing drifts: a dab now and then, where the voice would have carried it
-  if(still)dabs=heard.flatMap((v,i)=>{if(Math.random()>.08)return[];const h=Sky.home(s,v,i,heard,W,H,line),[l,w]=Sky.HANDS[v.id]||Sky.HANDS.plain;return[{x:h.x+(Math.random()-.5)*W*.3,y:h.y+(Math.random()-.5)*line*.3,a:Math.random()-.5,l,w,c:v.pal.base,al:.85}]});
+  if(still)dabs=heard.flatMap((v,i)=>{if(Math.random()>.08)return[];const h=Sky.home(s,v,i,W,H,line),[,l,w]=Sky.HANDS[v.id]||Sky.HANDS.plain;return[{x:h.x+(Math.random()-.5)*W*.3,y:h.y+(Math.random()-.5)*line*.3,a:Math.random()-.5,l,w,c:v.pal.base,al:.85}]});
   else{dabs=Sky.step(s,heard,W,H,line,dt);
     // old paint sinks slowly back into the scene while there is new paint to replace it
-    if(heard.length&&(vw.old=(vw.old||0)+dt)>.33){vw.old=0;g.globalCompositeOperation='destination-out';g.fillStyle='rgba(0,0,0,.028)';g.fillRect(0,0,W,H);g.globalCompositeOperation='source-over'}}
+    if(heard.length&&(vw.old=(vw.old||0)+dt)>.33){vw.old=0;g.globalCompositeOperation='destination-out';g.fillStyle='rgba(0,0,0,.016)';g.fillRect(0,0,W,H);g.globalCompositeOperation='source-over'}}
   for(const d of dabs){const x=Math.cos(d.a)*d.l/2,y=Math.sin(d.a)*d.l/2;g.strokeStyle=Painter.css(d.c,d.al);g.lineWidth=d.w;g.beginPath();g.moveTo(d.x-x,d.y-y);g.quadraticCurveTo(d.x-y*.25,d.y+x*.25,d.x+x,d.y+y);g.stroke()}
 }
 // the creature being played, close to the keys
@@ -256,7 +256,8 @@ function draw(vw,W,H,d,now){
   const list=song.singers,n=list.length,rows=H>W*1.55&&n>2?Math.min(3,Math.ceil(n/2)):n>4?2:1,head0=movie?H*(tallish?.17:.15):W<640?84:64,room=H-head0,line=r=>head0+room*(r+1)/rows,g=vw.canvas.getContext('2d');
   const key=W+'x'+H+rows;if(key!==vw.key){vw.key=key;vw.scene=paintScene(W,H,rows>1?line(0)-14:H*.72);vw.bank=paintBank(W);vw.sky=document.createElement('canvas');vw.sky.width=W;vw.sky.height=H}
   const{scene,bank,sky,face}=vw,roll=rolling();g.setTransform(d,0,0,d,0,0);g.drawImage(scene,0,0,W,H);
-  g.drawImage(sky,0,0);
+  g.globalAlpha=.76;g.drawImage(sky,0,0);g.globalAlpha=1; // set back a little, so the creatures stand out
+
   const t=roll?(clock()%live.len+live.len)%live.len:0;if(!movie){$('bar').firstElementChild.style.transform=`scaleX(${roll?t/live.len:0})`;spots.length=0}
   const heard=[];let next=null;
   const one=(i,slot,count,base,hh)=>{const v=list[i],id=lookId(v),L=LOOKS[id],cw=Math.min(W/count,hh*1.25),x0=(W-cw*count)/2+slot*cw,tall=mix(.78,1,Math.sqrt(L.size)),k=Math.min(hh*tall/640,cw*mix(.96,1.1,L.size)*(tallish||W<640?1.26:1)/640);
@@ -266,7 +267,7 @@ function draw(vw,W,H,d,now){
     // anybody not singing watches whoever is loudest
     if(q.amp>(next?.amp||.15))next={amp:q.amp,x:mid};const watch=vw.loud&&q.amp<.1&&!still?clamp((vw.loud.x-mid)/(W*.2),-1,1):0;q.look+=(watch-q.look)*.07;
     g.save();g.beginPath();g.rect(0,0,W,base);g.clip();g.translate(ox,oy);g.scale(k,k);pose(g,id,q,now,on?t*bpm()/60:now/600,still);head(g,id,q,now,hushed&&!me);g.restore();if(!movie)spots.push({i,x:x0,w:cw,y:base-hh,h:hh});
-    if(q.amp>.05)heard.push({key:v.id,id,part:me?'say':v.part,x:ox+535*k,y:oy+215*k,amp:q.amp,hz:q.hz,pal:L.pal})};
+    if(q.amp>.05)heard.push({key:v.id,id,part:me?'say':v.part,x:ox+535*k,y:oy+215*k,amp:q.amp,hz:q.hz,pal:L.pal,at:me?undefined:t/live?.len})};
   let at=0;for(let r=0;r<rows;r++){const m=Math.floor((n-at)/(rows-r)),base=line(r)-(r===rows-1?12:0);for(let i=0;i<m;i++)one(at+i,i,m,base,room/rows*(rows>1?1.07:.96));at+=m;g.drawImage(bank,0,base-32,W,64)}
   vw.loud=next;
   waft(vw,heard,W,H,rows>1?line(0)-14:H*.72,now,calm&&!movie,[song.tune,song.text,...list.map(v=>lookId(v)+v.part),song.tune==='mine'?JSON.stringify(song.custom):''].join('|'));
