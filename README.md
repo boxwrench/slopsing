@@ -78,7 +78,7 @@ Almost everything you would want to add is a line or two in [js/data.js](js/data
 
 Notes are `[MIDI pitch, beats]`, where 60 is middle C. Chords are `[root, 'M' or 'm', beats]`, where the root runs from 0 for C to 11 for B. The chord beats must add up to the same total as the note beats. `pickup` is how many beats come before the first full bar.
 
-**A singer:** copy an entry in `SINGERS` under a new key and change the numbers. `length` is the size of the throat, `mid` the middle of the singing range, `say` the talking pitch in Hz, and `tension`, `air`, `rough` and `bright` go from 0 to 1. Then add a painting under the same key in `LOOKS` in [js/creatures.js](js/creatures.js). Copying another creature and changing its colours is a good start.
+**A singer:** copy an entry in `SINGERS` under a new key and change the numbers. `length` is the size of the throat, `mid` the middle of the singing range, `say` the talking pitch in Hz, and `tension`, `air`, `rough` and `bright` go from 0 to 1. Then add a painting under the same key in `LOOKS` in [js/creatures.js](js/creatures.js). Copying another creature and changing its colours is a good start. To give it a way of moving, add it to `MOVES` in [js/moves.js](js/moves.js).
 
 **A talking mood:** add an entry to `MOODS`.
 
@@ -96,6 +96,7 @@ The first checks that the beats add up and every singer has a painting, then sin
 | index.html | The page, its styles and the manifesto |
 | js/data.js | Tunes, singers' voices, parts, beats, moods and the home-made tune builder |
 | js/creatures.js | The paintings: each creature, the lagoon and the lily pads |
+| js/moves.js | How each creature idles and moves when it sings |
 | js/worker.js | Turns words into parts and renders each singer with the engine, in Web Workers |
 | js/app.js | Playback, mixing, controls, animation, sharing, the shelf and downloads |
 | chimera.wasm | The CHIMERA voice engine, compiled for the browser |

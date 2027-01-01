@@ -202,13 +202,25 @@ function head(g,id,m,now,asleep){
   if(L.trunks)for(let k=0;k<2;k++){const up=m.lip*190+k*64,c=L.pal;for(const[o,col,w]of[[0,c.shade,48],[-5,c.base,36],[-11,c.light,11]]){g.strokeStyle=Painter.css(col);g.lineWidth=w-k*8;g.lineCap='round';g.beginPath();g.moveTo(506,160+o);g.bezierCurveTo(590,164+o,596,256-up+o,640-k*26,240-up*.92+o);g.stroke()}}
   for(const[i,[ex,ey,r,iris]]of L.eyes.entries()){const shut=asleep||(now+seed*97+i*420)%4300<130;
     if(shut){g.strokeStyle='#1c1650';g.lineWidth=8;g.lineCap='round';g.beginPath();g.arc(ex,ey-4,r*.8,.35,2.8);g.stroke();continue}
-    const wob=calm?0:Math.sin(now/900+i*2+seed),px=ex+r*(.2+wob*.12),py=ey-r*.12*i;
+    const wob=calm?0:Math.sin(now/900+i*2+seed),px=ex+r*clamp(.2+wob*.12+(m.look||0)*.34,-.34,.4),py=ey-r*.12*i;
     g.fillStyle='#39307a';g.beginPath();g.ellipse(ex-1,ey+2,r*1.14,r*1.1,0,0,7);g.fill();g.fillStyle='#fff8ea';g.beginPath();g.ellipse(ex,ey,r,r*.97,0,0,7);g.fill();
     g.strokeStyle='#c9d4ff';g.lineWidth=r*.2;g.beginPath();g.arc(ex,ey,r*.84,2,4);g.stroke();g.fillStyle=iris;g.beginPath();g.ellipse(px,py,r*.58,r*.58,0,0,7);g.fill();g.fillStyle='#120d38';g.beginPath();g.ellipse(px+r*.05,py,r*.32,r*.32,0,0,7);g.fill();g.fillStyle='#fff';g.beginPath();g.ellipse(px+r*.2,py-r*.24,r*.17,r*.13,-.5,0,7);g.fill()}
   g.globalAlpha=1;
 }
 const cv=$('stage'),spots=[];
-const view=canvas=>({canvas,face:new Map,key:'',fade:0}),stage=view(cv);
+const view=canvas=>({canvas,face:new Map,key:'',fade:0}),stage=view(cv),booth=view($('booth'));
+const faceOf=(vw,v)=>{let q=vw.face.get(v.id);if(!q)vw.face.set(v.id,q={c:.3,th:.5,lip:.06,amp:0,sing:0,sleep:0,look:0});return q};
+// ease a face toward what its voice is doing "at" seconds into sound r, or toward rest
+function follow(q,r,at,on,asleep){
+  let to={c:.3,th:.5,lip:.07,amp:0};const f=r&&on?Math.min(r.anim.length/5-1,Math.floor(at/.02))*5:-1,a=r?.anim;
+  if(f>=0)to={c:clamp((a[f+1]-1.5)/2.2,0,1),th:clamp((a[f+2]-5.6)/2.4,0,1),lip:clamp((a[f+3]*.35+a[f]*.28),0,1),amp:clamp(a[f+4]*6,0,1)};
+  for(const z in to)q[z]+=(to[z]-q[z])*.45;
+  q.sing+=((on?1:0)-q.sing)*.08;q.sleep+=((asleep?1:0)-q.sleep)*.08}
+// put the creature in its pose: part idling, part singing, and sinking when hushed
+function pose(g,id,q,now,beat,still){
+  if(still)return;const M=MOVES[id]||MOVES.plain,t=now/1000+id.charCodeAt(0)*1.7,i=M.idle(t),s=M.sing(t,q.amp,beat),z=q.sleep,w=q.sing;
+  const[x,up,turn,wide,tall]=i.map((v,k)=>mix(mix(v,s[k],w),[0,-26+Math.sin(t*1.1)*4,.05,1,1][k],z));
+  g.translate(320+x,600-up);g.rotate(turn);g.scale(wide,tall);g.translate(-320,-600)}
 // film: {t, loops, view} while a video is being made; t is seconds from the first beat
 let film=null;
 const enters=i=>film?Math.min(i,T().phrases.length)*live.step:i*live.step,clock=()=>film?film.t:ctx?ctx.currentTime-T0:0,rolling=()=>!!live&&(film?film.t<live.len*film.loops:playing);
@@ -216,6 +228,16 @@ function paint(now){
   requestAnimationFrame(paint);Painter.step();
   const b=cv.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,2),W=b.width,H=b.height;if(b.bottom>=0&&W){if(cv.width!==Math.round(W*d)||cv.height!==Math.round(H*d)){cv.width=Math.round(W*d);cv.height=Math.round(H*d)}draw(stage,W,H,d,calm?1000:now)}
   if(film?.view)draw(film.view,film.view.W,film.view.H,film.view.d,now);
+  if(!$('advanced').hidden&&$('live').open)drawBooth(calm?1000:now);
+}
+// the creature being played, close to the keys
+function drawBooth(now){
+  const c=booth.canvas,b=c.getBoundingClientRect(),W=b.width,H=b.height,d=Math.min(devicePixelRatio||1,2);if(!W||b.bottom<0||b.top>innerHeight)return;
+  if(c.width!==Math.round(W*d)||c.height!==Math.round(H*d)){c.width=Math.round(W*d);c.height=Math.round(H*d)}
+  const key=W+'x'+H;if(booth.key!==key){booth.key=key;booth.scene=paintScene(W,H,H*.7);booth.bank=paintBank(W)}
+  const v=chosen('player'),id=v?.who||'ada',q=faceOf(booth,v||{id:0}),on=!!talking&&talking.v===v,k=H/640,g=c.getContext('2d');
+  follow(q,talking?.r,on?ctx.currentTime-talking.t:0,on,false);
+  g.setTransform(d,0,0,d,0,0);g.drawImage(booth.scene,0,0,W,H);g.save();g.translate(W/2-320*k,H-12-530*k);g.scale(k,k);pose(g,id,q,now,now/600,calm);head(g,id,q,now,false);g.restore();g.drawImage(booth.bank,0,H-44,W,64);
 }
 function draw(vw,W,H,d,now){
   const movie=vw!==stage,tallish=H>W*1.3;
@@ -224,14 +246,18 @@ function draw(vw,W,H,d,now){
   const{scene,bank,sky,face}=vw,roll=rolling();g.setTransform(d,0,0,d,0,0);g.drawImage(scene,0,0,W,H);
   const sg=sky.getContext('2d');if(roll&&++vw.fade%20===0){sg.globalCompositeOperation='destination-out';sg.fillStyle='rgba(0,0,0,.035)';sg.fillRect(0,0,W,H);sg.globalCompositeOperation='source-over'}g.drawImage(sky,0,0);
   const t=roll?(clock()%live.len+live.len)%live.len:0;if(!movie){$('bar').firstElementChild.style.transform=`scaleX(${roll?t/live.len:0})`;spots.length=0}
+  let next=null;
   const one=(i,slot,count,base,hh)=>{const v=list[i],id=lookId(v),L=LOOKS[id],cw=Math.min(W/count,hh*1.25),x0=(W-cw*count)/2+slot*cw,tall=mix(.78,1,Math.sqrt(L.size)),k=Math.min(hh*tall/640,cw*mix(.96,1.1,L.size)*(tallish||W<640?1.26:1)/640);
-    const me=talking?.v===v,r=me?talking.r:results.get(v.id),on=roll&&clock()>-.15&&(film||voices.has(v.id))&&level(v)>0&&(!(building||film)||clock()>enters(i)-.1),q=face.get(v.id)||{c:.3,th:.5,lip:.06,amp:0};face.set(v.id,q);let to={c:.3,th:.5,lip:.07,amp:0};
-    const at=me?ctx.currentTime-talking.t:t;if(r&&(on||me)){const f=Math.min(r.anim.length/5-1,Math.floor(at/.02))*5,a=r.anim;if(f>=0)to={c:clamp((a[f+1]-1.5)/2.2,0,1),th:clamp((a[f+2]-5.6)/2.4,0,1),lip:clamp((a[f+3]*.35+a[f]*.28),0,1),amp:clamp(a[f+4]*6,0,1)}}
-    for(const z in to)q[z]+=(to[z]-q[z])*.45;const bob=on&&(movie||!calm)?Math.abs(Math.sin(t*bpm()/60*Math.PI))*hh*.018:0,ox=x0+cw/2-320*k,oy=base-530*k-bob;
-    g.save();g.beginPath();g.rect(0,0,W,base);g.clip();g.translate(ox,oy);g.scale(k,k);head(g,id,q,now,v.mute||!level(v));g.restore();if(!movie)spots.push({i,x:x0,w:cw,y:base-hh,h:hh});
+    const me=talking?.v===v,r=me?talking.r:results.get(v.id),on=roll&&clock()>-.15&&(film||voices.has(v.id))&&level(v)>0&&(!(building||film)||clock()>enters(i)-.1),q=faceOf(vw,v),hushed=v.mute||!level(v);
+    follow(q,r,me?ctx.currentTime-talking.t:t,on||me,hushed&&!me);
+    const ox=x0+cw/2-320*k,oy=base-530*k,still=calm&&!movie,mid=x0+cw/2;
+    // anybody not singing watches whoever is loudest
+    if(q.amp>(next?.amp||.15))next={amp:q.amp,x:mid};const watch=vw.loud&&q.amp<.1&&!still?clamp((vw.loud.x-mid)/(W*.2),-1,1):0;q.look+=(watch-q.look)*.07;
+    g.save();g.beginPath();g.rect(0,0,W,base);g.clip();g.translate(ox,oy);g.scale(k,k);pose(g,id,q,now,on?t*bpm()/60:now/600,still);head(g,id,q,now,hushed&&!me);g.restore();if(!movie)spots.push({i,x:x0,w:cw,y:base-hh,h:hh});
     // each voice leaves paint in the air
     if(q.amp>.12&&Math.random()<(calm?.1:.34)){const c=[L.pal.light,L.pal.base,L.pal.odd][Math.random()*3|0],s=Math.random(),x=ox+540*k+s*cw*.55,y=oy+200*k-s*hh*.5-Math.random()*hh*.45,a=-.9+Math.random()*.9+Math.sin(x/90)*.5,l=(14+Math.random()*26)*(W<640?.6:movie?W/900:1);sg.strokeStyle=Painter.css(c,.85);sg.lineCap='round';sg.lineWidth=l*.3;sg.beginPath();sg.moveTo(x,y);sg.quadraticCurveTo(x+Math.cos(a)*l*.5+4,y+Math.sin(a)*l*.5-4,x+Math.cos(a)*l,y+Math.sin(a)*l);sg.stroke()}};
   let at=0;for(let r=0;r<rows;r++){const m=Math.floor((n-at)/(rows-r)),base=line(r)-(r===rows-1?12:0);for(let i=0;i<m;i++)one(at+i,i,m,base,room/rows*(rows>1?1.07:.96));at+=m;g.drawImage(bank,0,base-32,W,64)}
+  vw.loud=next;
   if(movie)titles(g,W,H,tallish);
   // a signature in no known alphabet
   g.strokeStyle='#fff3d0';g.lineWidth=2.4;g.lineCap='round';g.beginPath();for(let i=0;i<46;i++){const x=W-104+i*1.9,y=H-17+Math.sin(i*.9)*5+Math.sin(i*2.3)*4;i%11?g.lineTo(x,y):g.moveTo(x,y)}g.stroke();

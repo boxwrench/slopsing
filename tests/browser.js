@@ -5,10 +5,12 @@ const root=path.resolve(process.argv[2]||path.join(__dirname,'..')),wait=ms=>new
 const TYPES={'.html':'text/html','.js':'text/javascript','.wasm':'application/wasm','.txt':'text/plain','.jpg':'image/jpeg'};
 const chrome=process.env.CHROME||['google-chrome','chromium','chromium-browser','/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find(c=>!spawnSync(c,['--version']).error);
 if(!chrome){console.error('Chrome was not found. Set CHROME to its path.');process.exit(1)}
+// PART=2/3 runs the second third, so GitHub can share the work between machines
+const[part,of]=(process.env.PART||'1/1').split('/').map(Number);
 let failed=0;const check=(ok,what)=>{console.log(ok?'ok  ':'FAIL',what);if(!ok)failed++};
 
 // one browser with one page; each flow gets its own so they can run side by side
-async function open(url){
+async function open(url,still){
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),'slopsing-')),p=spawn(chrome,['--headless=new','--mute-audio','--no-first-run','--remote-debugging-port=0','--autoplay-policy=no-user-gesture-required','--user-data-dir='+dir,'about:blank'],{stdio:'ignore'});
   let port,page;for(let i=0;i<80&&!page;i++){await wait(200);try{port=fs.readFileSync(path.join(dir,'DevToolsActivePort'),'utf8').split('\n')[0];page=(await(await fetch(`http://127.0.0.1:${port}/json`)).json()).find(t=>t.type==='page')}catch{}}
   if(!page){p.kill();throw Error('Chrome did not start')}
@@ -17,12 +19,12 @@ async function open(url){
   const send=(method,params={})=>new Promise(r=>{open.set(++n,r);ws.send(JSON.stringify({id:n,method,params}))});
   const ev=async e=>{const r=await send('Runtime.evaluate',{expression:`(()=>{const $=i=>document.getElementById(i);${e}})()`,returnByValue:true});if(r.exceptionDetails)throw Error(r.exceptionDetails.exception?.description);return r.result.value};
   const until=async(re,ms=30000)=>{for(const t=Date.now();Date.now()-t<ms;await wait(100))if(re.test(await ev(`return $('status')?.textContent||''`)))return true;return false};
-  await send('Runtime.enable');await send('Page.enable');
+  await send('Runtime.enable');await send('Page.enable');if(still)await send('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
   // count the loops that start, and catch what would go on the clipboard
   await send('Page.addScriptToEvaluateOnNewDocument',{source:`window.loops=0;const s=AudioBufferSourceNode.prototype.start;AudioBufferSourceNode.prototype.start=function(...a){if(this.loop&&!(this.context instanceof OfflineAudioContext))loops++;return s.apply(this,a)};Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async t=>{window.copied=t}}})`});
   const go=async u=>{await send('Page.navigate',{url:'about:blank'});await wait(150);await send('Page.navigate',{url:u});return until(/Everyone is ready/)};
   if(!await go(url)){p.kill();throw Error('the page never got ready: '+url)}
-  return{ev,until,go,close:async()=>{const gone=new Promise(r=>p.once('exit',r));p.kill();await gone;fs.rmSync(dir,{recursive:true,force:true,maxRetries:5,retryDelay:100})}};
+  return{ev,until,go,send,close:async()=>{const gone=new Promise(r=>p.once('exit',r));p.kill();await gone;fs.rmSync(dir,{recursive:true,force:true,maxRetries:5,retryDelay:100})}};
 }
 const type=t=>`$('text').value=${JSON.stringify(t)};$('text').dispatchEvent(new Event('input',{bubbles:true}));`;
 const own=t=>`{const o=$('cards').querySelector('[data-k=own]');o.value=${JSON.stringify(t)};for(const e of['input','change'])o.dispatchEvent(new Event(e,{bubbles:true}))}`;
@@ -64,6 +66,21 @@ const flows={
     await held('audio waits after several quick edits',`for(const w of['aa','bb','cc','dd']){$('text').value=w+' quick';$('make').click()}$('wav').click();`);check(await p.until(/Everyone is singing/),'the choir catches up with quick edits');
     check(/Mixing/.test(await p.ev(`$('wav').click();return $('status').textContent`)),'export starts once everyone is ready');
   }finally{await p.close()}},
+  async 'movement'(url){
+    // how much of a canvas changes over a moment
+    const change=(p,id,ms=700)=>p.send('Runtime.evaluate',{awaitPromise:true,returnByValue:true,expression:`(async()=>{const c=document.getElementById('${id}'),look=()=>{const k=document.createElement('canvas');k.width=160;k.height=90;const g=k.getContext('2d');g.drawImage(c,0,0,160,90);return g.getImageData(0,0,160,90).data},a=look();await new Promise(r=>setTimeout(r,${ms}));const b=look();let n=0;for(let i=0;i<a.length;i+=4)if(Math.abs(a[i]-b[i])+Math.abs(a[i+1]-b[i+1])+Math.abs(a[i+2]-b[i+2])>30)n++;return n})()`}).then(r=>r.result.value);
+    let p=await open(url);try{
+      check(await change(p,'stage')>0,'creatures move while they wait');
+      await p.ev(`$('more').click();$('live').open=true`);for(let i=0;i<150&&!/^Ready/.test(await p.ev(`return $('keynote').textContent`));i++)await wait(100);
+      await p.send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});await p.ev(`$('booth').scrollIntoView()`);await wait(400);
+      check(await p.ev(`const a=$('booth').getBoundingClientRect(),b=$('keys').getBoundingClientRect();return a.height>150&&a.top>=-1&&b.bottom<=innerHeight`),'the creature and its keys fit on a phone screen together');
+    }finally{await p.close()}
+    p=await open(url,true);try{
+      await wait(1500);check(await change(p,'stage')===0,'with reduced motion, nobody moves');
+      await p.ev(`$('more').click();$('live').open=true;$('booth').scrollIntoView()`);for(let i=0;i<150&&!/^Ready/.test(await p.ev(`return $('keynote').textContent`));i++)await wait(100);await wait(600);
+      check(await change(p,'booth',300)===0,'and the creature by the keys is still');
+      await p.ev(`document.activeElement.blur();dispatchEvent(new KeyboardEvent('keydown',{key:'a'}))`);check(await change(p,'booth',300)>20,'until you play a note, when its mouth opens');
+    }finally{await p.close()}},
   async 'undo'(url){const p=await open(url);try{
     const words=`return $('text').value+'|'+$('cards').querySelector('[data-k=own]').value`,label=()=>p.ev(`return $('original').textContent`);
     await p.ev(`${type('mine')}${own('first')}$('original').click();$('original').click()`);check(await p.ev(words)==='mine|first','an immediate undo brings back both kinds of words');
@@ -100,7 +117,7 @@ const flows={
 };
 const server=http.createServer((q,s)=>{const f=path.join(root,decodeURIComponent(new URL(q.url,'http://x').pathname).replace(/\/$/,'/index.html'));if(!f.startsWith(root+path.sep)||!fs.existsSync(f)){s.writeHead(404);return s.end()}s.writeHead(200,{'content-type':TYPES[path.extname(f)]||'application/octet-stream'});fs.createReadStream(f).pipe(s)});
 server.listen(0,'127.0.0.1',async()=>{
-  const url=`http://127.0.0.1:${server.address().port}/`,list=Object.entries(flows);
+  const url=`http://127.0.0.1:${server.address().port}/`,list=Object.entries(flows).filter((_,i)=>i%of===part-1);
   await Promise.all([0,1,2].slice(0,Math.max(1,os.cpus().length>>2)).map(async()=>{for(let f;f=list.shift();)try{await f[1](url)}catch(e){check(false,f[0]+': '+e.message)}}));
   console.log(failed?`${failed} problems.`:'All good.');process.exit(failed?1:0);
 });

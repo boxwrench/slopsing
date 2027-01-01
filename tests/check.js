@@ -18,6 +18,15 @@ if(isMainThread){
   want(A.cleanTune({lines:[['<b>',999,60]]}).lines[0].join()===[0,0,60,...Array(13).fill(0)].join(),'cleanTune lets bad notes through');
   const box2={window:{}};vm.runInNewContext(read('js/offline.js'),box2);
   for(const f of['chimera.wasm','words.txt'])want(require('zlib').gunzipSync(Buffer.from(box2.window.OFFLINE[f],'base64')).equals(fs.readFileSync(path.join(root,f))),`js/offline.js has an old ${f}: run node tests/pack-offline.js`);
+  const M=vm.runInNewContext(read('js/moves.js')+';MOVES'),style=new Set();
+  for(const k of[...Object.keys(A.SINGERS),'cat','elephant','plain']){
+    want(M[k],`${k}: no moves in js/moves.js`);if(!M[k])continue;
+    // small enough to stay in its place on stage, and never jumping between one frame and the next
+    for(const[what,f]of[['idle',t=>M[k].idle(t)],['singing',t=>M[k].sing(t,.5+.5*Math.sin(t*3),t*1.9)]]){let was=f(0),ok=true,smooth=true;
+      for(let t=0;t<30;t+=1/60){const p=f(t);ok&&=p.length===5&&p.every(Number.isFinite)&&Math.abs(p[0])<40&&Math.abs(p[1])<50&&Math.abs(p[2])<.15&&p[3]>.9&&p[3]<1.1&&p[4]>.9&&p[4]<1.1;smooth&&=Math.abs(p[0]-was[0])<6&&Math.abs(p[1]-was[1])<9&&Math.abs(p[2]-was[2])<.03;was=p}
+      want(ok,`${k}: ${what} moves too far`);want(smooth,`${k}: ${what} jumps`)}
+    style.add(String(M[k].idle)+M[k].sing)}
+  want(style.size===Object.keys(A.SINGERS).length+3,'two creatures move exactly alike');
   const jobs=[];
   for(const bar of [3,4]){
     const tune=Object.values(tunes).find(t=>t.bar===bar);
@@ -40,6 +49,8 @@ if(isMainThread){
     for(const v of s.singers){const wild=/^(cat|elephant)$/.test(v.part);if(!A.PARTS[v.part]||!wild&&!A.SINGERS[v.who]){bad.push(`example "${x.name}": unknown part or singer ${v.part} ${v.who}`);continue}
       want((v.own||'').length<=160,`example "${x.name}": a singer has more than 160 letters`);
       jobs.push([`example "${x.name}", ${v.part}`,{part:v.part,tune:t,bpm:Math.round(t.bpm*(s.speed||1)),text:v.own||s.text,voice:wild?{}:A.SINGERS[v.who],beat:A.BEATS[t.bar][v.beat??s.beat??0],seat:0}])}}
+  // PART=2/3 runs the second third, so GitHub can share the work between machines
+  const[part,of]=(process.env.PART||'1/1').split('/').map(Number);jobs.splice(0,jobs.length,...jobs.filter((_,i)=>i%of===part-1));
   const total=jobs.length,n=Math.max(1,Math.min(6,os.cpus().length>>1));let open=n;
   const wasm=new WebAssembly.Module(fs.readFileSync(path.join(root,'chimera.wasm')));
   for(let i=0;i<n;i++){const w=new Worker(__filename,{workerData:wasm}),next=()=>{const j=jobs.shift();j?w.postMessage(j):w.terminate()};
