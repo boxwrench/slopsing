@@ -208,13 +208,13 @@ function head(g,id,m,now,asleep){
   g.globalAlpha=1;
 }
 const cv=$('stage'),spots=[];
-const view=canvas=>({canvas,face:new Map,key:'',fade:0}),stage=view(cv),booth=view($('booth'));
+const view=canvas=>({canvas,face:new Map,key:'',air:Sky.make()}),stage=view(cv),booth=view($('booth'));
 const faceOf=(vw,v)=>{let q=vw.face.get(v.id);if(!q)vw.face.set(v.id,q={c:.3,th:.5,lip:.06,amp:0,sing:0,sleep:0,look:0});return q};
 // ease a face toward what its voice is doing "at" seconds into sound r, or toward rest
 function follow(q,r,at,on,asleep){
-  let to={c:.3,th:.5,lip:.07,amp:0};const f=r&&on?Math.min(r.anim.length/5-1,Math.floor(at/.02))*5:-1,a=r?.anim;
+  let to={c:.3,th:.5,lip:.07,amp:0};const f=r&&on?Math.min(r.anim.length/6-1,Math.floor(at/.02))*6:-1,a=r?.anim;
   if(f>=0)to={c:clamp((a[f+1]-1.5)/2.2,0,1),th:clamp((a[f+2]-5.6)/2.4,0,1),lip:clamp((a[f+3]*.35+a[f]*.28),0,1),amp:clamp(a[f+4]*6,0,1)};
-  for(const z in to)q[z]+=(to[z]-q[z])*.45;
+  for(const z in to)q[z]+=(to[z]-q[z])*.45;q.hz=f>=0?a[f+5]:0;
   q.sing+=((on?1:0)-q.sing)*.08;q.sleep+=((asleep?1:0)-q.sleep)*.08}
 // put the creature in its pose: part idling, part singing, and sinking when hushed
 function pose(g,id,q,now,beat,still){
@@ -230,23 +230,35 @@ function paint(now){
   if(film?.view)draw(film.view,film.view.W,film.view.H,film.view.d,now);
   if(!$('advanced').hidden&&$('live').open)drawBooth(calm?1000:now);
 }
+// let the voices paint the air behind the creatures; see js/sky.js
+function waft(vw,heard,W,H,line,now,still,name){
+  const g=vw.sky.getContext('2d'),s=vw.air,dt=clamp((now-(vw.was??now))/1000,0,.05);vw.was=now;Sky.tune(s,name);g.lineCap='round';
+  let dabs;
+  // with reduced motion nothing drifts: a dab now and then, where the voice would have carried it
+  if(still)dabs=heard.flatMap((v,i)=>{if(Math.random()>.08)return[];const h=Sky.home(s,v,i,heard,W,H,line),[l,w]=Sky.HANDS[v.id]||Sky.HANDS.plain;return[{x:h.x+(Math.random()-.5)*W*.3,y:h.y+(Math.random()-.5)*line*.3,a:Math.random()-.5,l,w,c:v.pal.base,al:.85}]});
+  else{dabs=Sky.step(s,heard,W,H,line,dt);
+    // old paint sinks slowly back into the scene while there is new paint to replace it
+    if(heard.length&&(vw.old=(vw.old||0)+dt)>.33){vw.old=0;g.globalCompositeOperation='destination-out';g.fillStyle='rgba(0,0,0,.028)';g.fillRect(0,0,W,H);g.globalCompositeOperation='source-over'}}
+  for(const d of dabs){const x=Math.cos(d.a)*d.l/2,y=Math.sin(d.a)*d.l/2;g.strokeStyle=Painter.css(d.c,d.al);g.lineWidth=d.w;g.beginPath();g.moveTo(d.x-x,d.y-y);g.quadraticCurveTo(d.x-y*.25,d.y+x*.25,d.x+x,d.y+y);g.stroke()}
+}
 // the creature being played, close to the keys
 function drawBooth(now){
   const c=booth.canvas,b=c.getBoundingClientRect(),W=b.width,H=b.height,d=Math.min(devicePixelRatio||1,2);if(!W||b.bottom<0||b.top>innerHeight)return;
   if(c.width!==Math.round(W*d)||c.height!==Math.round(H*d)){c.width=Math.round(W*d);c.height=Math.round(H*d)}
-  const key=W+'x'+H;if(booth.key!==key){booth.key=key;booth.scene=paintScene(W,H,H*.7);booth.bank=paintBank(W)}
+  const key=W+'x'+H;if(booth.key!==key){booth.key=key;booth.scene=paintScene(W,H,H*.7);booth.bank=paintBank(W);booth.sky=document.createElement('canvas');booth.sky.width=W;booth.sky.height=H}
   const v=chosen('player'),id=v?.who||'ada',q=faceOf(booth,v||{id:0}),on=!!talking&&talking.v===v,k=H/640,g=c.getContext('2d');
   follow(q,talking?.r,on?ctx.currentTime-talking.t:0,on,false);
-  g.setTransform(d,0,0,d,0,0);g.drawImage(booth.scene,0,0,W,H);g.save();g.translate(W/2-320*k,H-12-530*k);g.scale(k,k);pose(g,id,q,now,now/600,calm);head(g,id,q,now,false);g.restore();g.drawImage(booth.bank,0,H-44,W,64);
+  g.setTransform(d,0,0,d,0,0);g.drawImage(booth.scene,0,0,W,H);g.drawImage(booth.sky,0,0);g.save();g.translate(W/2-320*k,H-12-530*k);g.scale(k,k);pose(g,id,q,now,now/600,calm);head(g,id,q,now,false);g.restore();g.drawImage(booth.bank,0,H-44,W,64);
+  waft(booth,on&&q.amp>.05?[{key:0,id,part:'note',x:W/2+215*k,y:H-12-315*k,amp:q.amp,hz:q.hz,pal:LOOKS[id].pal}]:[],W,H,H*.7,now,calm,id+$('sound').value);
 }
 function draw(vw,W,H,d,now){
   const movie=vw!==stage,tallish=H>W*1.3;
   const list=song.singers,n=list.length,rows=H>W*1.55&&n>2?Math.min(3,Math.ceil(n/2)):n>4?2:1,head0=movie?H*(tallish?.17:.15):W<640?84:64,room=H-head0,line=r=>head0+room*(r+1)/rows,g=vw.canvas.getContext('2d');
   const key=W+'x'+H+rows;if(key!==vw.key){vw.key=key;vw.scene=paintScene(W,H,rows>1?line(0)-14:H*.72);vw.bank=paintBank(W);vw.sky=document.createElement('canvas');vw.sky.width=W;vw.sky.height=H}
   const{scene,bank,sky,face}=vw,roll=rolling();g.setTransform(d,0,0,d,0,0);g.drawImage(scene,0,0,W,H);
-  const sg=sky.getContext('2d');if(roll&&++vw.fade%20===0){sg.globalCompositeOperation='destination-out';sg.fillStyle='rgba(0,0,0,.035)';sg.fillRect(0,0,W,H);sg.globalCompositeOperation='source-over'}g.drawImage(sky,0,0);
+  g.drawImage(sky,0,0);
   const t=roll?(clock()%live.len+live.len)%live.len:0;if(!movie){$('bar').firstElementChild.style.transform=`scaleX(${roll?t/live.len:0})`;spots.length=0}
-  let next=null;
+  const heard=[];let next=null;
   const one=(i,slot,count,base,hh)=>{const v=list[i],id=lookId(v),L=LOOKS[id],cw=Math.min(W/count,hh*1.25),x0=(W-cw*count)/2+slot*cw,tall=mix(.78,1,Math.sqrt(L.size)),k=Math.min(hh*tall/640,cw*mix(.96,1.1,L.size)*(tallish||W<640?1.26:1)/640);
     const me=talking?.v===v,r=me?talking.r:results.get(v.id),on=roll&&clock()>-.15&&(film||voices.has(v.id))&&level(v)>0&&(!(building||film)||clock()>enters(i)-.1),q=faceOf(vw,v),hushed=v.mute||!level(v);
     follow(q,r,me?ctx.currentTime-talking.t:t,on||me,hushed&&!me);
@@ -254,10 +266,10 @@ function draw(vw,W,H,d,now){
     // anybody not singing watches whoever is loudest
     if(q.amp>(next?.amp||.15))next={amp:q.amp,x:mid};const watch=vw.loud&&q.amp<.1&&!still?clamp((vw.loud.x-mid)/(W*.2),-1,1):0;q.look+=(watch-q.look)*.07;
     g.save();g.beginPath();g.rect(0,0,W,base);g.clip();g.translate(ox,oy);g.scale(k,k);pose(g,id,q,now,on?t*bpm()/60:now/600,still);head(g,id,q,now,hushed&&!me);g.restore();if(!movie)spots.push({i,x:x0,w:cw,y:base-hh,h:hh});
-    // each voice leaves paint in the air
-    if(q.amp>.12&&Math.random()<(calm?.1:.34)){const c=[L.pal.light,L.pal.base,L.pal.odd][Math.random()*3|0],s=Math.random(),x=ox+540*k+s*cw*.55,y=oy+200*k-s*hh*.5-Math.random()*hh*.45,a=-.9+Math.random()*.9+Math.sin(x/90)*.5,l=(14+Math.random()*26)*(W<640?.6:movie?W/900:1);sg.strokeStyle=Painter.css(c,.85);sg.lineCap='round';sg.lineWidth=l*.3;sg.beginPath();sg.moveTo(x,y);sg.quadraticCurveTo(x+Math.cos(a)*l*.5+4,y+Math.sin(a)*l*.5-4,x+Math.cos(a)*l,y+Math.sin(a)*l);sg.stroke()}};
+    if(q.amp>.05)heard.push({key:v.id,id,part:me?'say':v.part,x:ox+535*k,y:oy+215*k,amp:q.amp,hz:q.hz,pal:L.pal})};
   let at=0;for(let r=0;r<rows;r++){const m=Math.floor((n-at)/(rows-r)),base=line(r)-(r===rows-1?12:0);for(let i=0;i<m;i++)one(at+i,i,m,base,room/rows*(rows>1?1.07:.96));at+=m;g.drawImage(bank,0,base-32,W,64)}
   vw.loud=next;
+  waft(vw,heard,W,H,rows>1?line(0)-14:H*.72,now,calm&&!movie,[song.tune,song.text,...list.map(v=>lookId(v)+v.part),song.tune==='mine'?JSON.stringify(song.custom):''].join('|'));
   if(movie)titles(g,W,H,tallish);
   // a signature in no known alphabet
   g.strokeStyle='#fff3d0';g.lineWidth=2.4;g.lineCap='round';g.beginPath();for(let i=0;i<46;i++){const x=W-104+i*1.9,y=H-17+Math.sin(i*.9)*5+Math.sin(i*2.3)*4;i%11?g.lineTo(x,y):g.moveTo(x,y)}g.stroke();

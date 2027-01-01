@@ -91,19 +91,20 @@ function choirWorker(){
       const t0=pre+(j.part==='echo'?2*beat:0);tone(hz(ns[0].midi),9);
       const p=call('planSong',{notes:ns,options:{body,bpm:j.bpm,t0,vibrato:v.vib}});schedule(h,p.gestures);end=Math.max(end,p.end+.5);
     }
+    // anim holds six numbers for every 20 ms: lip opening, three shapes of the mouth, loudness and pitch in Hz (0 for animals)
     // render, folding what comes before the first beat and after the last one back into the loop
-    const total=Math.ceil(end*FS),out=new Float32Array(N||total),off=Math.round(pre*FS),fold=N&&wrap,lead=new Float32Array(fold?off:0),tail=new Float32Array(fold?Math.max(0,total-off-N+128):0),HOP=640,frames=Math.ceil((N||total)/HOP),anim=new Float32Array(frames*5);let e=0;
+    const total=Math.ceil(end*FS),out=new Float32Array(N||total),off=Math.round(pre*FS),fold=N&&wrap,lead=new Float32Array(fold?off:0),tail=new Float32Array(fold?Math.max(0,total-off-N+128):0),HOP=640,frames=Math.ceil((N||total)/HOP),anim=new Float32Array(frames*6);let e=0;
     for(let i=0;i<total;i+=128){
       while(events[e]&&i/FS>=events[e][0]){x.engine_play_call(h,events[e][1],events[e][2],events[e][3]);e++}
       const p=x.engine_render(h,128),b=new Float32Array(x.memory.buffer,p,128);
       for(let k=0;k<128;k++){const q=i+k;if(!N){if(q<total)out[q]=b[k]}else if(wrap){out[(((q-off)%N)+N)%N]+=b[k];if(q<off)lead[q]=b[k];else if(q>=off+N&&q-off-N<tail.length)tail[q-off-N]=b[k]}else if(q>=off+16000&&q<off+16000+N)out[(q-off)%N]=b[k]}
-      if(i%HOP===0&&!events.length){const f=x.engine_telemetry(h),t=new Float64Array(x.memory.buffer,f,40),q=N?((i-off)%N+N)%N:i,a=Math.min(frames-1,Math.floor(q/HOP))*5;
-        if(t[6]>=anim[a+4]||!anim[a+4]){anim[a]=t[16];anim[a+1]=t[17];anim[a+2]=t[18];anim[a+3]=t[23];anim[a+4]=t[6]}}
+      if(i%HOP===0&&!events.length){const f=x.engine_telemetry(h),t=new Float64Array(x.memory.buffer,f,40),q=N?((i-off)%N+N)%N:i,a=Math.min(frames-1,Math.floor(q/HOP))*6;
+        if(t[6]>=anim[a+4]||!anim[a+4]){anim[a]=t[16];anim[a+1]=t[17];anim[a+2]=t[18];anim[a+3]=t[23];anim[a+4]=t[6];anim[a+5]=t[3]}}
     }
     // even out loudness: measure only where it sounds
     let pk=0,s=0,c=0;for(let i=0;i<out.length;i+=320){let m=0;for(let k=i;k<Math.min(i+320,out.length);k++){m+=out[k]**2;pk=Math.max(pk,Math.abs(out[k]))}m/=320;if(m>1e-5){s+=m;c++}}
     const g=Math.min(.95/(pk||1),.12/Math.sqrt(s/(c||1)||1));for(const a of[out,lead,tail])for(let i=0;i<a.length;i++)a[i]*=g;
-    if(events.length)for(let f=0;f<frames;f++){let m=0;for(let k=f*HOP;k<Math.min(f*HOP+HOP,out.length);k++)m=Math.max(m,Math.abs(out[k]));anim[f*5]=m*2;anim[f*5+1]=.5;anim[f*5+2]=7;anim[f*5+3]=m*1.6;anim[f*5+4]=m}
+    if(events.length)for(let f=0;f<frames;f++){let m=0;for(let k=f*HOP;k<Math.min(f*HOP+HOP,out.length);k++)m=Math.max(m,Math.abs(out[k]));anim[f*6]=m*2;anim[f*6+1]=.5;anim[f*6+2]=7;anim[f*6+3]=m*1.6;anim[f*6+4]=m}
     return{pcm:out,lead,tail,anim,len:N?len:total/FS};
     }finally{x.engine_free(h)}
   }

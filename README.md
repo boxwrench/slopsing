@@ -30,6 +30,7 @@ Thank you, Jameson, for building it and for sharing it under the MIT licence. If
 
 - **Hear what they can do:** press an example for a choir, a beatbox trio, a grumpy talker or a cat. Each one says what it shows off and takes you to the tool behind it.
 - **Sing:** type words, pick a tune, press Sing these words. Original words brings back the tune's own lyrics.
+- **Watch the sky:** every voice pours paint into one current. High notes climb, bass runs through the water, and beats land as rings. Notes in harmony circle each other and trade colours; clashing notes scatter. The creatures, tune and words set the currents, so each combination paints its own sky.
 - **Talk:** press Just say it. Open Advanced to choose who talks, their mood, pitch and pace.
 - **Share:** copy a link that holds the whole song. Whoever opens it can play it and change their own copy.
 - **Advanced:** change the singers, build up the choir one voice at a time, write a tune on a grid or play a creature live like a piano.
@@ -78,7 +79,7 @@ Almost everything you would want to add is a line or two in [js/data.js](js/data
 
 Notes are `[MIDI pitch, beats]`, where 60 is middle C. Chords are `[root, 'M' or 'm', beats]`, where the root runs from 0 for C to 11 for B. The chord beats must add up to the same total as the note beats. `pickup` is how many beats come before the first full bar.
 
-**A singer:** copy an entry in `SINGERS` under a new key and change the numbers. `length` is the size of the throat, `mid` the middle of the singing range, `say` the talking pitch in Hz, and `tension`, `air`, `rough` and `bright` go from 0 to 1. Then add a painting under the same key in `LOOKS` in [js/creatures.js](js/creatures.js). Copying another creature and changing its colours is a good start. To give it a way of moving, add it to `MOVES` in [js/moves.js](js/moves.js).
+**A singer:** copy an entry in `SINGERS` under a new key and change the numbers. `length` is the size of the throat, `mid` the middle of the singing range, `say` the talking pitch in Hz, and `tension`, `air`, `rough` and `bright` go from 0 to 1. Then add a painting under the same key in `LOOKS` in [js/creatures.js](js/creatures.js). Copying another creature and changing its colours is a good start. To give it a way of moving, add it to `MOVES` in [js/moves.js](js/moves.js), and give it its own brush in `HANDS` in [js/sky.js](js/sky.js).
 
 **A talking mood:** add an entry to `MOODS`.
 
@@ -97,6 +98,7 @@ The first checks that the beats add up and every singer has a painting, then sin
 | js/data.js | Tunes, singers' voices, parts, beats, moods and the home-made tune builder |
 | js/creatures.js | The paintings: each creature, the lagoon and the lily pads |
 | js/moves.js | How each creature idles and moves when it sings |
+| js/sky.js | The living sky: how voices become paint and what happens where they meet |
 | js/worker.js | Turns words into parts and renders each singer with the engine, in Web Workers |
 | js/app.js | Playback, mixing, controls, animation, sharing, the shelf and downloads |
 | chimera.wasm | The CHIMERA voice engine, compiled for the browser |

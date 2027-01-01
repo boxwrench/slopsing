@@ -27,6 +27,19 @@ if(isMainThread){
       want(ok,`${k}: ${what} moves too far`);want(smooth,`${k}: ${what} jumps`)}
     style.add(String(M[k].idle)+M[k].sing)}
   want(style.size===Object.keys(A.SINGERS).length+3,'two creatures move exactly alike');
+  // the sky: same dice every time, so only the voices differ
+  const Sky=vm.runInNewContext(read('js/sky.js')+';Sky');
+  const fly=(name,voices,secs=14)=>{const s=Sky.make();Sky.tune(s,name);let n=7,most=0,fine=true;const rand=()=>(n=n*16807%2147483647)/2147483647,all=[];
+    for(let t=0;t<secs;t+=1/60){for(const d of Sky.step(s,voices.map(v=>({...v,amp:.55+.35*Math.sin(t*4+v.key)})),1000,600,420,1/60,rand)){fine&&=[d.x,d.y,d.a,d.l,d.w,...d.c].every(Number.isFinite);all.push(d)}most=Math.max(most,s.paint.length)}return{all,most,fine}};
+  const voice=(key,id,part,x,hz,c)=>({key,id,part,x,y:380,hz,pal:{light:c,base:c,odd:[0,255,0]}}),RED=[255,0,0],BLUE=[0,0,255];
+  const hands=Object.keys(A.SINGERS);for(const k of[...hands,'cat','elephant'])want(Sky.HANDS[k],`${k}: no brush in js/sky.js`);
+  const full=fly('full',Array.from({length:8},(_,i)=>voice(i,hands[i%7],i===7?'beat':'lead',100+i*110,i===7?0:150+i*60,RED)),20);
+  want(full.fine&&full.all.length>500,'the sky paints nothing, or nonsense');want(full.most<=Sky.MOST,'the sky holds too much paint');
+  const pair=(hz,name='pair')=>fly(name,[voice(1,'ada','lead',350,220,RED),voice(2,'theo','low',650,hz,BLUE)]).all,trail=d=>d.slice(0,300).map(q=>Math.round(q.x)+','+Math.round(q.y)).join();
+  const share=d=>{const m=d.filter(q=>q.key===1);return m.reduce((a,q)=>a+q.c[2],0)/m.length},rough=d=>{const m=d.filter(q=>q.key===1);return m.reduce((a,q)=>a+q.c[1],0)/m.length};
+  want(share(pair(330))>share(pair(233))*1.5,'notes in harmony do not trade colours more than clashing ones');want(rough(pair(233))>rough(pair(330))*1.5,'clashing notes do not look different');
+  want(trail(pair(330))!==trail(pair(330,'another song')),'two songs paint the same sky');want(trail(pair(330))===trail(pair(330)),'the same song sets different currents');
+  const high=hz=>{const d=fly('one',[voice(1,'ada','lead',500,hz,RED)]).all.slice(-200);return d.reduce((a,q)=>a+q.y,0)/d.length};want(high(700)<high(180)-60,'high notes do not climb');
   const jobs=[];
   for(const bar of [3,4]){
     const tune=Object.values(tunes).find(t=>t.bar===bar);
