@@ -21,7 +21,7 @@ function clean(s){
     q.mute=!!v.mute;
     return q;
   });
-  return{tune:t(s.tune),custom,talk:{mood:Object.hasOwn(MOODS,s.talk?.mood)?s.talk.mood:'plain',pitch:near1(s.talk?.pitch),pace:near1(s.talk?.pace)},speed:[.82,1,1.2].includes(+s.speed)?+s.speed:1,text:String(s.text||'').slice(0,400),singers:list};
+  return{tune:t(s.tune),custom,talk:{mood:Object.hasOwn(MOODS,s.talk?.mood)?s.talk.mood:'plain',pitch:near1(s.talk?.pitch),pace:near1(s.talk?.pace)},speed:[.82,1,1.2].includes(+s.speed)?+s.speed:1,text:String(s.text||'').slice(0,800),singers:list};
 }
 // a shared song travels inside the link itself, after #song=
 const toLink=o=>btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(o)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
@@ -96,7 +96,7 @@ async function sync(restart){
   const tell=()=>say(left>0?`${list.length-left} of ${list.length} singers ready.${playing?' The rest join as they learn it.':' Press Play.'}`:bad||(playing?'Everyone is singing.':'Everyone is ready. Press Play.'));
   if(booted)tell();
 }
-function start(build){take?.end(false);if(!readWords())return;audio();playing=true;building=build?1:0;$('play').textContent='Stop';halt();
+function start(build){take?.end(false);hush();if(!readWords())return;audio();playing=true;building=build?1:0;$('play').textContent='Stop';halt();
   const ready=song.singers.filter(current);T0=ctx.currentTime+.6;if(live&&live.sig===sigOf())ready.forEach(v=>put(v,song.singers.indexOf(v),results.get(v.id)));sync(!ready.length);if(build)say('Building up: one more singer on every line.')}
 function stop(){playing=false;building=0;$('play').textContent='Play';halt();say('Stopped.')}
 $('play').onclick=()=>playing?stop():start();$('build').onclick=()=>start(true);
@@ -332,7 +332,7 @@ async function record(){
 }
 
 // swap in a whole song and sing it
-function perform(c){song=c;results.clear();form();cards();audio();playing=true;building=0;$('play').textContent='Stop';T0=ctx.currentTime+.1;sync(true)}
+function perform(c){hush();song=c;results.clear();form();cards();audio();playing=true;building=0;$('play').textContent='Stop';T0=ctx.currentTime+.1;sync(true)}
 
 /* example songs; the song that was there before can be brought back */
 let kept=null,shown='';
@@ -371,7 +371,7 @@ $('grid').onclick=e=>{const{n,s,m}=e.target.dataset;if(m===undefined)return;cons
 $('moreline').onclick=()=>{const l=linesNow();l.push(l[l.length-1].slice());setTune(l)};
 $('lessline').onclick=()=>setTune(linesNow().slice(0,-1));
 // a wandering tune on the five notes that never clash, coming home to C
-$('roll').onclick=()=>{const five=[60,62,64,67,69,72,74],n=linesNow().length;let p=2;setTune(Array.from({length:n},(_,k)=>{const l=Array(16).fill(0);for(let s=0;s<13;s+=s%4===0&&Math.random()<.3?1:2){p=clamp(p+(Math.random()*5|0)-2,0,6);l[s]=five[p]}l[12]=k===n-1?(p>3?72:60):pick([62,64,67]);l[13]=l[14]=l[15]=0;return l}))};
+$('roll').onclick=()=>{if(song.custom)song.custom={lines:song.custom.lines};const five=[60,62,64,67,69,72,74],n=linesNow().length;let p=2;setTune(Array.from({length:n},(_,k)=>{const l=Array(16).fill(0);for(let s=0;s<13;s+=s%4===0&&Math.random()<.3?1:2){p=clamp(p+(Math.random()*5|0)-2,0,6);l[s]=five[p]}l[12]=k===n-1?(p>3?72:60):pick([62,64,67]);l[13]=l[14]=l[15]=0;return l}))};
 
 /* live keyboard: every key is rendered ahead of time, so it answers at once */
 const KEYS='awsedftgyhujk',BLACK=[1,3,6,8,10],NOTE=['C','C sharp','D','D sharp','E','F','F sharp','G','G sharp','A','A sharp','B','C'];
@@ -415,10 +415,11 @@ function listen({button,lines,read,lag=0,close=()=>{},go}){
     if(t>lines*8*beat+.25)end(true)},20),begun:()=>ctx.currentTime>start};
 }
 // one step back: what was there before stays behind "Back to my song"
-function adopt({lines,up}){
+let lent='';try{lent=localStorage.getItem('slopsing-lent')||''}catch{} // words that came with a MIDI file, so the next one may replace them
+function adopt({lines,up,bpm,pickup,chords,words}){
   const was=T().words,typed=$('text').value.trim();song.text=typed;kept||=pack();
-  if(!typed||typed===was||/^(la\s*)+$/.test(typed))song.text=lines.map(l=>'la '.repeat(l.filter(q=>q>0).length).trim()).filter(Boolean).join('\n');
-  song.custom={lines,up};song.tune='mine';shown='';perform(clean(pack()));tries()}
+  if(!typed||typed===was||/^(la\s*)+$/.test(typed)||typed===lent)song.text=words||lines.map(l=>'la '.repeat(l.filter(q=>q>0).length).trim()).filter(Boolean).join('\n');
+  lent=words?song.text:'';try{localStorage.setItem('slopsing-lent',lent)}catch{}song.custom={lines,up,bpm,pickup,chords};song.tune='mine';shown='';perform(clean(pack()));tries()}
 $('takenote').onclick=e=>{const to=e.target.dataset.to;if(to==='maker')reveal('maker');else if(to)scrollTo({top:0,behavior:calm?'auto':'smooth'})};
 const setSpeed=v=>{song.speed=v;$('speed').value=$('humspeed').value=String(v)};
 $('humgo').onclick=async()=>{
@@ -433,6 +434,34 @@ $('humgo').onclick=async()=>{
   listen({button:$('humgo'),lines:+$('humlines').value,go:'Hum!',lag:1024/ctx.sampleRate+(ctx.outputLatency||0),read(){ear.getFloatTimeDomainData(x);return Hum.pitch(x,ctx.sampleRate)},close(){from.disconnect();for(const t of mic.getTracks())t.stop()}})};
 $('livego').onclick=()=>{if(take){take.end(take.begun());return}if(!keyset?.every(Boolean)){$('keynote').textContent='One moment, still learning the notes.';return}audio();let seen=presses;
   listen({button:$('livego'),lines:4,go:'Play!',read(){const k=[...held.keys()].pop(),hit=presses!==seen;seen=presses;return{hz:k===undefined?0:440*2**((k-9)/12),level:k===undefined?0:1,hit}}})};
+/* a MIDI file: find the tune and the chorus, let people change both, and hand that part to the choir */
+let file=null,sample=null;
+const hush=()=>{if(!sample)return;clearTimeout(sample.timer);for(const o of sample.notes)try{o.stop()}catch{}sample=null;$('midihear').textContent='Hear it first'};
+async function openMidi(f){hush();const note=$('midinote');
+  try{if(f.size>5e6)throw Error('This file is too big to be a MIDI file.');const s=Midi.read(await f.arrayBuffer()),ranked=Midi.rank(s);file={s,ranked};
+    $('midipart').replaceChildren(...ranked.map(({part:p,tune},i)=>new Option(`${p.name||p.kind} (${tune.length} notes)${i?'':', best guess'}`,i)));
+    $('midibox').hidden=false;guess();note.textContent=`${f.name}: `+(Midi.bar(s)===4?'here is my guess at the chorus. Move it if I got it wrong.':'this one is not in four-four time, so beats may drift against the tune.')}
+  catch(e){file=null;$('midibox').hidden=true;note.textContent=e instanceof RangeError?'This MIDI file is damaged.':e.message}}
+const tuneOf=()=>file.ranked[+$('midipart').value].tune,lengthOf=()=>+$('midilines').value,fromOf=()=>+$('midifrom').value*Midi.bar(file.s);
+function guess(){const t=tuneOf(),each=Midi.bar(file.s);$('midifrom').max=Math.max(0,Math.ceil((t.at(-1).t+.1)/each)-1);$('midifrom').value=Midi.hook(t,each,lengthOf()*8);map()}
+function map(){if(!file||!$('midi').open)return;const c=$('midimap'),b=c.getBoundingClientRect(),W=b.width,H=b.height,d=Math.min(devicePixelRatio||1,2),g=c.getContext('2d');if(!W)return;c.width=W*d;c.height=H*d;g.scale(d,d);
+  const t=tuneOf(),each=Midi.bar(file.s),all=(+$('midifrom').max+1)*each,lo=Math.min(...t.map(n=>n.m)),hi=Math.max(...t.map(n=>n.m)),x=q=>q/all*W,a=x(fromOf()),z=Math.min(W,x(fromOf()+lengthOf()*8));
+  g.drawImage(paintScene(W,H,H*.66),0,0,W,H);g.fillStyle='#1f1a4fb0';g.fillRect(0,0,a,H);g.fillRect(z,0,W-z,H);g.lineCap='round';g.lineWidth=5;
+  for(const n of t){const y=H-16-(n.m-lo)/Math.max(1,hi-lo)*(H-32),inside=n.t>=fromOf()-.12&&n.t<fromOf()+lengthOf()*8;g.strokeStyle=inside?'#ffe26a':'#ffffff70';g.beginPath();g.moveTo(x(n.t),y);g.lineTo(Math.max(x(n.t)+.5,x(n.t+n.d)-3),y);g.stroke()}
+  g.strokeStyle='#fff6c9';g.lineWidth=3;g.strokeRect(a+1.5,1.5,Math.max(4,z-a-3),H-3);
+  const v=+$('midifrom').value+1;$('midifrom').setAttribute('aria-valuetext','Bar '+v);$('midiwhere').textContent='Bar '+v}
+$('midifile').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)openMidi(f)};
+$('midipart').onchange=$('midilines').onchange=()=>{hush();guess()};$('midifrom').oninput=()=>{hush();map()};
+$('midimap').onclick=e=>{const b=e.currentTarget.getBoundingClientRect(),n=+$('midifrom').max+1;hush();$('midifrom').value=Math.round((e.clientX-b.left)/b.width*n-lengthOf()*4/Midi.bar(file.s));map()};
+const piece=()=>{const q=Midi.cut(file.s,tuneOf(),fromOf(),lengthOf());if(!q)$('midinote').textContent='Nobody sings in this part. Move it along a little.';return q};
+$('midihear').onclick=()=>{if(sample){hush();return}const q=piece();if(!q)return;if(playing)stop();audio();const notes=[],{phrases,bpm}=buildTune(q);let t=ctx.currentTime+.1;
+  for(const[m,b]of phrases.flat()){const d=b*60/bpm;if(m){const o=ctx.createOscillator(),g=ctx.createGain();o.type='triangle';o.frequency.value=440*2**((m-69)/12);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.22,t+.01);g.gain.setValueAtTime(.18,t+d*.7);g.gain.linearRampToValueAtTime(0,t+d*.95);o.connect(g).connect(ctx.destination);o.start(t);o.stop(t+d);notes.push(o)}t+=d}
+  sample={notes,timer:setTimeout(hush,(t-ctx.currentTime)*1000)};$('midihear').textContent='Stop'};
+$('midigo').onclick=()=>{const q=piece();if(!q)return;hush();setSpeed(1);adopt(q);$('midinote').textContent='The choir is learning it.';scrollTo({top:0,behavior:calm?'auto':'smooth'})};
+$('midi').ontoggle=()=>{if($('midi').open)map();else hush()};addEventListener('resize',map);
+// a file can be dropped anywhere on the page
+addEventListener('dragover',e=>{if([...e.dataTransfer.types].includes('Files'))e.preventDefault()});
+addEventListener('drop',e=>{const f=e.dataTransfer.files[0];if(!f)return;e.preventDefault();reveal('midi');openMidi(f)});
 for(const id of['hum','live'])$(id).addEventListener('toggle',()=>{if(take&&!$(id).open&&$(id).contains($('take')))take.end(false)});
 addEventListener('pagehide',()=>take?.end(false));
 $('live').ontoggle=tuneKeys;$('player').onchange=$('sound').onchange=tuneKeys;

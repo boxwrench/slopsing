@@ -11,6 +11,13 @@ const Hum=(()=>{
     for(let k=Math.floor(rate/1000);k<top;k++)if(d[k]<.18){while(k+1<top&&d[k+1]<d[k])k++;best=k;break}
     if(!best)return{hz:0,level};
     const a=d[best-1],b=d[best],c=d[best+1],off=a+c-2*b?(a-c)/(2*(a+c-2*b)):0;return{hz:rate/(best+off),level}}
+  // how far to move notes {v, w (weight)} into the key of C, where the grid lives: the shift that leaves the fewest off the
+  // scale, and sounds most like home
+  const mod=x=>(x%12+12)%12;
+  function home(notes){let shift=0,top=-1e9;const first=Math.round(notes[0].v),end=Math.round(notes.at(-1).v);
+    for(let k=-72;k<=72;k++){let p=0;for(const n of notes){const q=Math.round(n.v)+k;p+=n.w*((SCALE.includes(mod(q))?1:-1.2)-(q<LOW||q>HIGH?.9:0)-Math.abs(q-67)*.004)}
+      const last=mod(end+k);p+=(last===0?.9:last===9?.25:last===7||last===4?.3:0)+([0,4,7].includes(mod(first+k))?.4:0);if(p>top){top=p;shift=k}}
+    return shift}
   // frames: {t, hz, level, hit} every 20 ms or so, t in seconds from the first beat. hit marks a note known to start there.
   // Gives {lines, up}. A line is 16 half beats, or 32 quarter beats if the tune needs them: a MIDI note, 0 to hold, -1 to rest.
   // Lines are written in the key of C, and up is how far to lift them to get back to the key that was hummed.
@@ -47,10 +54,7 @@ const Hum=(()=>{
     // half beats, unless a note clearly sits between two of them
     const snap=t=>{const p=(t-late)/step,q=Math.round(p);return q%2&&Math.abs(p-q)>.25?2*Math.round(p/2):q};
     const put=[];for(const q of notes){let s=Math.max(0,snap(q.t));const p=put.at(-1);if(p&&s<=p.s){if(q.end-q.t<step*.8)continue;if(p.end-p.t<step*.8&&p.s>=(put.at(-2)?.s??-1)+1)put.pop();else s=p.s+1}if(s<total)put.push({...q,s})}
-    // move it into the key of C, where the grid lives: the shift that leaves the fewest notes off the scale, and sounds most like home
-    let shift=0,top=-1e9;const mod=x=>(x%12+12)%12,first=Math.round(put[0].v),end=Math.round(put.at(-1).v);
-    for(let k=-60;k<=60;k++){let p=0;for(const n of put){const q=Math.round(n.v)+k,w=clamp((n.end-n.t)/step/2,.5,2);p+=w*((SCALE.includes(mod(q))?1:-1.2)-(q<LOW||q>HIGH?.9:0)-Math.abs(q-67)*.004)}
-      const home=mod(end+k);p+=(home===0?.9:home===9?.25:home===7||home===4?.3:0)+([0,4,7].includes(mod(first+k))?.4:0);if(p>top){top=p;shift=k}}
+    const shift=home(put.map(n=>({v:n.v,w:clamp((n.end-n.t)/step/2,.5,2)})));
     // sharps and flats stay when they are clearly meant, and go to the scale when they fall between two notes
     const fit=v=>{const x=v+shift;let q=Math.round(x);if(!SCALE.includes(mod(q))&&Math.abs(x-q)>.3)q+=x>q?1:-1;while(q<DEEP)q+=12;while(q>TALL)q-=12;return q};
     const out=Array(total).fill(0);let stop=0;
@@ -60,5 +64,5 @@ const Hum=(()=>{
     const long=Math.ceil(stop/32)*32;for(let s=32;s<long;s+=32)if(!out[s])out[s]=-1;
     const fine=out.some((v,s)=>v&&s%2),cut=fine?out:out.filter((_,s)=>s%2===0),n=fine?32:16;
     return{lines:Array.from({length:long/32},(_,i)=>cut.slice(i*n,i*n+n)),up:mod(5-shift)-5}}
-  return{pitch,lines};
+  return{pitch,lines,home};
 })();

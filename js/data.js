@@ -44,12 +44,16 @@ const BEATS=Object.fromEntries([3,4].map(bar=>[bar,RHYTHMS.map(r=>r[bar].split(/
 const MOODS={plain:{name:'Plain',pitch:1,pace:1},excited:{name:'Excited',pitch:1.35,pace:1.25,tension:.7,bright:.7},sleepy:{name:'Sleepy',pitch:.82,pace:.7,air:.6,tension:.3},breathy:{name:'Breathy',pitch:.95,pace:.9,air:1,tension:.2},grumpy:{name:'Grumpy',pitch:.75,pace:.95,rough:.7,tension:.75}};
 // Home-made tunes: each line is 16 half-beat steps holding a MIDI note, 0 to carry on with what came before, or -1 to rest.
 // low and high are the furthest a hummed tune can go. Its sharps and far notes get rows of their own when it has any.
-const GRID={steps:16,lines:4,low:55,high:79,notes:[76,74,72,71,69,67,65,64,62,60],names:['E','D','C','B','A','G','F','E','D','C']};
+const GRID={steps:16,lines:8,low:55,high:79,notes:[76,74,72,71,69,67,65,64,62,60],names:['E','D','C','B','A','G','F','E','D','C']};
 const FIRST_TUNE=()=>({lines:[[60,0,64,0,67,0,64,0,69,0,67,0,64,0,0,0],[65,0,64,0,62,0,64,0,62,0,62,0,60,0,0,0]]});
 function cleanTune(c){
   if(!c||!Array.isArray(c.lines))return null;
   const lines=c.lines.slice(0,GRID.lines).filter(Array.isArray).map(l=>Array.from({length:l.length>GRID.steps?GRID.steps*2:GRID.steps},(_,i)=>Number.isInteger(l[i])&&l[i]>=GRID.low&&l[i]<=GRID.high||l[i]===-1?l[i]:0));
-  const up=Number.isInteger(c.up)&&Math.abs(c.up)<7?c.up:0;return lines.length?{lines,...(up&&{up})}:null;
+  const up=Number.isInteger(c.up)&&Math.abs(c.up)<7?c.up:0;const bpm=Number.isInteger(c.bpm)&&c.bpm>=50&&c.bpm<=200?c.bpm:0;
+  // chords, one for every two beats: [semitones above C, 'M' or 'm'], or null to work it out from the notes
+  const chords=Array.isArray(c.chords)?c.chords.slice(0,GRID.lines*4).map(q=>Array.isArray(q)&&Number.isInteger(q[0])&&q[0]>=0&&q[0]<12&&/^[Mm]$/.test(q[1])?[q[0],q[1]]:null):null;
+  const pickup=[1,2].includes(c.pickup)?c.pickup:0;
+  return lines.length?{lines,...(up&&{up}),...(pickup&&{pickup}),...(bpm&&{bpm}),...(chords&&{chords})}:null;
 }
 function buildTune(c){
   const up=c.up||0,chords=[],phrases=c.lines.map((l,n)=>{const S=l.length,each=S/8; // steps in this line, and in each beat
@@ -59,10 +63,14 @@ function buildTune(c){
     // each bar gets the chord that shares most with its notes, counting the first one extra
     for(let at=0;at<S;at+=S/2){const last=n===c.lines.length-1&&at>0,odd=held.slice(at,at+S/2).some(m=>m&&[1,3,6,8,10].includes(m%12));let best=null,top=-1;
       for(const[r,q]of[[0,'M'],[5,'M'],[7,'M'],[9,'m'],[2,'m'],[4,'m'],...(odd?[[4,'M'],[2,'M'],[9,'M'],[10,'M'],[5,'m']]:[])]){const t=[r,r+(q==='m'?3:4),r+7].map(x=>x%12);let p=last&&r===0?3:0;for(let i=0;i<S/2;i++)if(held[at+i]&&t.includes(held[at+i]%12))p+=i?2/each:3;if(p>top){top=p;best=[(r+up+12)%12,q,4]}}
-      chords.push(best)}
+      if(!c.chords){chords.push(best);continue}
+      const[a,b]=[0,1].map(h=>{const q=c.chords[n*4+(at?2:0)+h];return q?[(q[0]+up+12)%12,q[1],2]:[best[0],best[1],2]});
+      if(a[0]===b[0]&&a[1]===b[1])chords.push([a[0],a[1],4]);else chords.push(a,b)}
     return notes.map(([m,b])=>[m&&m+up,b])});
   if(!phrases.flat().some(n=>n[0]))phrases[0]=[[67,8]];
-  return{name:'My own tune',home:true,bpm:104,bar:4,pickup:0,words:'',phrases,chords};
+  // with a pickup, the first bar starts that many beats in, and the last chord wraps round to cover it
+  const pickup=c.pickup||0;if(pickup){const z=chords.pop();chords.unshift([z[0],z[1],pickup]);if(z[2]>pickup)chords.push([z[0],z[1],z[2]-pickup])}
+  return{name:'My own tune',home:true,bpm:c.bpm||104,bar:4,pickup,words:'',phrases,chords};
 }
 // One-click songs. To add one, make a song on the page, press "Copy link to this song", and add
 // {name:'Its name',link:'the link you copied'}. Or write it out by hand like these.

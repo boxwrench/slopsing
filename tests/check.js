@@ -57,10 +57,21 @@ if(isMainThread){
   const joy=[[64,0,64,0,65,0,67,0,67,0,65,0,64,0,62,0],[60,0,60,0,62,0,64,0,64,0,0,62,62,0,0,0]],heard=hum(104,-12,.08,.2,joy);want(heard&&spread(heard.lines)===spread(joy)&&!heard.up,`humming: Ode to Joy lost its home key: ${JSON.stringify(heard)}`);
   const kept=A.cleanTune({lines:FINE,up:3});want(JSON.stringify(kept)===JSON.stringify({lines:FINE,up:3})&&A.cleanTune({lines:SONG,up:99}).up===undefined,'cleanTune spoils a hummed tune');
   const real=A.buildTune(kept);want(real.phrases.every(p=>sum(p,n=>n[1])===8)&&real.phrases[0][0][0]===63&&real.chords.at(-1)[0]===3,'a hummed tune is not sung in its own key');
+  // MIDI: a pretend pop song, as separate tracks and all in one
+  const Midi=vm.runInNewContext(read('js/data.js')+read('js/hum.js')+read('js/midi.js')+';Midi',{TextDecoder}),pretend=require('./pretend-midi.js');let hit;
+  for(const[k,one,late]of[['MIDI',false,0],['one-track MIDI',true,0],['a MIDI file that starts late and off the beat',false,10402.667]]){const s=Midi.read(Uint8Array.from(pretend(one,late)).buffer),[best]=Midi.rank(s);
+    want(s.parts.length===3&&best.part.ch===3&&best.tune.length===54,`${k}: the melody was not found`);const at=Midi.hook(best.tune,Midi.bar(s),16);want(at===4||at===12,`${k}: the chorus was guessed at bar ${at+1}`);
+    hit=Midi.cut(s,best.tune,16,2);const own=A.buildTune(A.cleanTune(hit)),at2=[];let b=0;for(const[m,d]of own.phrases.flat()){if(m)at2.push(b+':'+m%12);b+=d}
+    want(b===16&&at2.join()==='0:7,0.75:7,1.5:10,2:9,3:7,4:5,5:2,6:4,6.5:5,8:7,8.75:7,9.5:10,10:0,11:10,12:9,14:7',`${k}: the chorus came out as ${at2}`);
+    want(own.bpm===120&&own.chords.map(c=>c[0]+c[1]).join()==='7m,3M,10M,5M',`${k}: wrong speed or chords: ${own.bpm} ${own.chords.map(c=>c[0]+c[1])}`);want(late||/^moon muddy moon/.test(hit.words)&&hit.words.split('\n').length===2,`${k}: wrong words: ${hit.words}`)}
+  // a run of quick notes before the bar is a pickup, and the chords wait for it
+  const up=A.buildTune(A.cleanTune({lines:[[60,62,64,0,...Array(12).fill(0)]],pickup:1,chords:[[0,'M'],[5,'M'],[7,'M'],[7,'M']]}));want(up.pickup===1&&up.chords.map(c=>c.join('')).join()==='7M1,0M2,5M2,7M3',`pickups upset the chords: ${up.chords.join('|')}`);
+  const raw=pretend();for(let i=0;i<400;i++){const c=Uint8Array.from(raw.subarray(0,i%2?raw.length:30+i*7%raw.length));if(i%2)for(let k=0;k<6;k++)c[14+(i*7919+k*104729)%(c.length-14)]=(i*31+k*77)%256;
+    try{const s=Midi.read(c.buffer);for(const r of Midi.rank(s).slice(0,1)){const q=Midi.cut(s,r.tune,Midi.hook(r.tune,Midi.bar(s),16)*Midi.bar(s),2);if(q)A.buildTune(A.cleanTune(q))}}catch(e){if(e.constructor.name!=='RangeError'&&!/MIDI|notes in this/.test(e.message)){bad.push('damaged MIDI file: '+e.stack.slice(0,200));break}}}
   const rests=A.buildTune({lines:SONG});want(rests.phrases[0].some(n=>n[0]===0)&&rests.phrases.every(p=>sum(p,n=>n[1])===8),'rests break the beat count');
   const jobs=[];
   const LATE={lines:[[-1,0,0,0,67,0,0,0,-1,0,0,0,64,0,-1,0],[-1,...Array(15).fill(0)],[60,0,0,0,62,0,0,0,64,0,0,0,-1,0,0,0]]};
-  for(const[k,c]of Object.entries({rests:{lines:SONG},'a hummed tune':kept,'a silent line':LATE,'nothing but silence':{lines:[Array(16).fill(-1)]}}))for(const part of['lead','high','bass','echo','say','ooh'])for(const text of['la la la','these are quite a few more words than there are any notes for\nso they have to share']){const t=A.buildTune(A.cleanTune(c));jobs.push([`${k}, ${part}`,{part,tune:t,bpm:104,text,voice:A.SINGERS[A.PARTS[part][1]],seat:0}])}
+  for(const[k,c]of Object.entries({rests:{lines:SONG},'a hummed tune':kept,'a MIDI tune':A.cleanTune(hit),'a silent line':LATE,'nothing but silence':{lines:[Array(16).fill(-1)]}}))for(const part of['lead','high','bass','echo','say','ooh'])for(const text of['la la la','these are quite a few more words than there are any notes for\nso they have to share']){const t=A.buildTune(A.cleanTune(c));jobs.push([`${k}, ${part}`,{part,tune:t,bpm:104,text,voice:A.SINGERS[A.PARTS[part][1]],seat:0}])}
   for(const bar of [3,4]){
     const tune=Object.values(tunes).find(t=>t.bar===bar);
     A.BEATS[bar].forEach((beat,i)=>{
@@ -84,7 +95,7 @@ if(isMainThread){
       jobs.push([`example "${x.name}", ${v.part}`,{part:v.part,tune:t,bpm:Math.round(t.bpm*(s.speed||1)),text:v.own||s.text,voice:wild?{}:A.SINGERS[v.who],beat:A.BEATS[t.bar][v.beat??s.beat??0],seat:0}])}}
   // PART=2/3 runs the second third, so GitHub can share the work between machines
   const[part,of]=(process.env.PART||'1/1').split('/').map(Number);jobs.splice(0,jobs.length,...jobs.filter((_,i)=>i%of===part-1));
-  const total=jobs.length,n=Math.max(1,Math.min(6,os.cpus().length>>1));let open=n;
+  const total=jobs.length,n=Math.max(1,Math.min(6,Math.floor(os.cpus().length*(process.env.CI?.5:.75/of))));let open=n;
   const wasm=new WebAssembly.Module(fs.readFileSync(path.join(root,'chimera.wasm')));
   for(let i=0;i<n;i++){const w=new Worker(__filename,{workerData:wasm}),next=()=>{const j=jobs.shift();j?w.postMessage(j):w.terminate()};
     w.on('message',m=>{if(m)bad.push(m);next()});w.on('error',e=>{bad.push(String(e));process.exitCode=1});

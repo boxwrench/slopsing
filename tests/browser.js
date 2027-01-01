@@ -105,6 +105,15 @@ const flows={
     await p.ev(`document.activeElement.blur();$('speed').value='1';$('livego').click();const K={0:'a',2:'d',4:'g',6:'g',8:'a'};let was=-1,down;const go=setInterval(()=>{const t=+$('trace').dataset.t,s=Math.floor(t/(30/104));if(!(t>=0))return;if(s!==was){was=s;if(down&&(K[s]||s===10)){dispatchEvent(new KeyboardEvent('keyup',{key:down}));down=null}if(K[s]){down=K[s];dispatchEvent(new KeyboardEvent('keydown',{key:down}))}}if(s>=12){clearInterval(go);$('livego').click()}},4)`);
     check(await sees(/^Caught 5 notes/,15000),'five played notes are recorded: '+await note());check((await grid()).startsWith('60,0,64,0,67,0,67,0,60,0,-1'),'and land where they were played: '+await grid());
   }finally{await p.close()}},
+  async 'midi'(url){const p=await open(url);try{
+    const song=require('./pretend-midi.js')().toString('base64'),drop=(b64,name)=>p.ev(`const d=new DataTransfer();d.items.add(new File([Uint8Array.from(atob('${b64}'),c=>c.charCodeAt(0))],'${name}'));dispatchEvent(new DragEvent('drop',{dataTransfer:d,bubbles:true,cancelable:true}))`);
+    await drop(Buffer.from('this is not music, it is a letter to a frog').toString('base64'),'frog.mid');await wait(300);check(await p.ev(`return $('midi').open&&$('midibox').hidden&&/not a MIDI file/.test($('midinote').textContent)`),'a file that is not MIDI is turned away politely');
+    await drop(song,'hit.mid');await wait(400);check(await p.ev(`return !$('midibox').hidden&&/^Lead Vocal <b> /.test($('midipart').selectedOptions[0].textContent)&&$('midimap').offsetWidth>200`),'a dropped MIDI file opens with the melody picked');
+    await p.ev(`$('midilines').value='2';$('midilines').onchange()`);check(await p.ev(`return ['Bar 5','Bar 13'].includes($('midiwhere').textContent)`),'and the chorus found');
+    await p.ev(`$('midihear').click()`);check(await p.ev(`return $('midihear').textContent==='Stop'`),'it can be heard first');
+    await p.ev(`$('midigo').click()`);check(await p.ev(`return $('midihear').textContent==='Hear it first'&&/^moon muddy moon/.test($('text').value)&&$('tune').value==='mine'`),'the words come along');check(await p.until(/Everyone is singing/),'the choir sings it');
+    await p.ev(`$('share').click()`);await wait(200);const link=await p.ev('return window.copied'),seen=`return $('text').value+[...$('grid').querySelectorAll('.on')].map(b=>b.dataset.m+'@'+b.dataset.s).join()`,was=await p.ev(seen);check(await p.go(link)&&await p.ev(seen)===was,'and it survives a link');
+  }finally{await p.close()}},
   async 'undo'(url){const p=await open(url);try{
     const words=`return $('text').value+'|'+$('cards').querySelector('[data-k=own]').value`,label=()=>p.ev(`return $('original').textContent`);
     await p.ev(`${type('mine')}${own('first')}$('original').click();$('original').click()`);check(await p.ev(words)==='mine|first','an immediate undo brings back both kinds of words');
