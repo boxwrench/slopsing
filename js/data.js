@@ -42,23 +42,25 @@ const RHYTHMS=[
 const BEATS=Object.fromEntries([3,4].map(bar=>[bar,RHYTHMS.map(r=>r[bar].split(/\s+/))]));
 // How "Just say it" sounds. pitch and pace multiply the singer's own; the rest replace the singer's settings.
 const MOODS={plain:{name:'Plain',pitch:1,pace:1},excited:{name:'Excited',pitch:1.35,pace:1.25,tension:.7,bright:.7},sleepy:{name:'Sleepy',pitch:.82,pace:.7,air:.6,tension:.3},breathy:{name:'Breathy',pitch:.95,pace:.9,air:1,tension:.2},grumpy:{name:'Grumpy',pitch:.75,pace:.95,rough:.7,tension:.75}};
-// Home-made tunes: each line is 16 half-beat steps holding a MIDI note, or 0 to hold the note before.
+// Home-made tunes: each line is 16 half-beat steps holding a MIDI note, 0 to carry on with what came before, or -1 to rest.
 const GRID={steps:16,lines:4,notes:[76,74,72,71,69,67,65,64,62,60],names:['E','D','C','B','A','G','F','E','D','C']};
 const FIRST_TUNE=()=>({lines:[[60,0,64,0,67,0,64,0,69,0,67,0,64,0,0,0],[65,0,64,0,62,0,64,0,62,0,62,0,60,0,0,0]]});
 function cleanTune(c){
   if(!c||!Array.isArray(c.lines))return null;
-  const lines=c.lines.slice(0,GRID.lines).filter(Array.isArray).map(l=>Array.from({length:GRID.steps},(_,i)=>GRID.notes.includes(l[i])?l[i]:0));
+  const lines=c.lines.slice(0,GRID.lines).filter(Array.isArray).map(l=>Array.from({length:GRID.steps},(_,i)=>GRID.notes.includes(l[i])||l[i]===-1?l[i]:0));
   return lines.length?{lines}:null;
 }
 function buildTune(c){
   const chords=[],phrases=c.lines.map((l,n)=>{
-    const on=l.flatMap((m,i)=>m?[i]:[]),notes=on.length?on.map((s,k)=>[l[s],((on[k+1]??GRID.steps)-(k?s:0))/2]):[[67,GRID.steps/2]];
+    // a rest is a note with no pitch: [0, beats]
+    const on=l.flatMap((m,i)=>m?[i]:[]),notes=on.length?on.map((s,k)=>[Math.max(0,l[s]),((on[k+1]??GRID.steps)-(k?s:0))/2]):[[67,GRID.steps/2]];
     const held=notes.flatMap(([m,b])=>Array(b*2).fill(m));
     // each bar gets the chord that shares most with its notes, counting the first one extra
     for(let at=0;at<GRID.steps;at+=8){const last=n===c.lines.length-1&&at+8>=GRID.steps;let best=null,top=-1;
-      for(const[r,q]of[[0,'M'],[5,'M'],[7,'M'],[9,'m'],[2,'m'],[4,'m']]){const t=[r,r+(q==='m'?3:4),r+7].map(x=>x%12);let p=last&&r===0?3:0;for(let i=0;i<8;i++)if(t.includes(held[at+i]%12))p+=i?1:3;if(p>top){top=p;best=[r,q,4]}}
+      for(const[r,q]of[[0,'M'],[5,'M'],[7,'M'],[9,'m'],[2,'m'],[4,'m']]){const t=[r,r+(q==='m'?3:4),r+7].map(x=>x%12);let p=last&&r===0?3:0;for(let i=0;i<8;i++)if(held[at+i]&&t.includes(held[at+i]%12))p+=i?1:3;if(p>top){top=p;best=[r,q,4]}}
       chords.push(best)}
     return notes});
+  if(!phrases.flat().some(n=>n[0]))phrases[0]=[[67,GRID.steps/2]];
   return{name:'My own tune',bpm:104,bar:4,pickup:0,words:'',phrases,chords};
 }
 // One-click songs. To add one, make a song on the page, press "Copy link to this song", and add

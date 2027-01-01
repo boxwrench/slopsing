@@ -96,7 +96,7 @@ async function sync(restart){
   const tell=()=>say(left>0?`${list.length-left} of ${list.length} singers ready.${playing?' The rest join as they learn it.':' Press Play.'}`:bad||(playing?'Everyone is singing.':'Everyone is ready. Press Play.'));
   if(booted)tell();
 }
-function start(build){if(!readWords())return;audio();playing=true;building=build?1:0;$('play').textContent='Stop';halt();
+function start(build){take?.end(false);if(!readWords())return;audio();playing=true;building=build?1:0;$('play').textContent='Stop';halt();
   const ready=song.singers.filter(current);T0=ctx.currentTime+.6;if(live&&live.sig===sigOf())ready.forEach(v=>put(v,song.singers.indexOf(v),results.get(v.id)));sync(!ready.length);if(build)say('Building up: one more singer on every line.')}
 function stop(){playing=false;building=0;$('play').textContent='Play';halt();say('Stopped.')}
 $('play').onclick=()=>playing?stop():start();$('build').onclick=()=>start(true);
@@ -105,7 +105,7 @@ $('play').onclick=()=>playing?stop():start();$('build').onclick=()=>start(true);
 function advanced(show){
   $('advanced').hidden=!show;
   $('more').setAttribute('aria-expanded',String(show));
-  if(show)tuneKeys();else[...held.keys()].forEach(lift);
+  if(show)tuneKeys();else{[...held.keys()].forEach(lift);take?.end(false)}
 }
 $('more').onclick=()=>advanced($('advanced').hidden);
 // take somebody to a tool, opening whatever it is inside
@@ -117,7 +117,7 @@ function reveal(id){
 }
 
 /* words and tune */
-function form(){forget();$('about').textContent='';$('tune').value=song.tune;$('speed').value=String(song.speed);$('text').value=song.text;for(const k of['mood','pitch','pace'])$(k).value=String(song.talk[k]);grid()}
+function form(){$('humspeed').value=String(song.speed);forget();$('about').textContent='';$('tune').value=song.tune;$('speed').value=String(song.speed);$('text').value=song.text;for(const k of['mood','pitch','pace'])$(k).value=String(song.talk[k]);grid()}
 $('tune').innerHTML=Object.entries(TUNES).map(([k,t])=>`<option value="${k}">${t.name}</option>`).join('')+'<option value="mine">My own tune</option>';
 $('tune').onchange=e=>{
   forget();
@@ -343,7 +343,7 @@ $('try').onclick=e=>{const x=e.target.dataset.x;if(x===undefined)return;
   song.text=$('text').value.trim();if(JSON.stringify(pack())!==shown)kept=pack();
   perform(clean(shows[x].song));shown=JSON.stringify(pack());tries();$('try').querySelector(`[data-x="${x}"]`).focus({preventScroll:true});
   const{about,open}=shows[x];if(about)$('about').innerHTML=`<span>${esc(about)}</span>`+(open?`<button data-open="${esc(open[0])}">${esc(open[1])}</button>`:'')};
-$('about').onclick=e=>{if(e.target.dataset.open)reveal(e.target.dataset.open)};
+$('about').onclick=$('turn').onclick=e=>{if(e.target.dataset.open)reveal(e.target.dataset.open)};
 tries();
 
 /* share */
@@ -360,13 +360,13 @@ $(`mood`).innerHTML=Object.entries(MOODS).map(([k,m])=>`<option value="${k}">${m
 
 /* tune maker */
 function grid(){const c=song.custom||FIRST_TUNE();
-  $('grid').innerHTML=c.lines.map((l,n)=>`<p>Line ${n+1}</p><div class="scroll"><div class="steps" role="group" aria-label="Line ${n+1}">${GRID.notes.map((m,r)=>`<b>${GRID.names[r]}</b>`+l.map((q,s)=>`<button data-n="${n}" data-s="${s}" data-m="${m}" class="${q===m?'on':''}${s%8<4?' alt':''}" aria-pressed="${q===m}" aria-label="${GRID.names[r]}${m>71?' high':''}, step ${s+1}"></button>`).join('')).join('')}</div></div>`).join('');
+  $('grid').innerHTML=c.lines.map((l,n)=>`<p>Line ${n+1}</p><div class="scroll"><div class="steps" role="group" aria-label="Line ${n+1}">${[...GRID.notes,-1].map((m,r)=>`<b>${GRID.names[r]||'–'}</b>`+l.map((q,s)=>`<button data-n="${n}" data-s="${s}" data-m="${m}" class="${q===m?'on':''}${s%8<4?' alt':''}" aria-pressed="${q===m}" aria-label="${m<0?'Silence':GRID.names[r]}${m>71?' high':''}, step ${s+1}"></button>`).join('')).join('')}</div></div>`).join('');
   $('moreline').disabled=c.lines.length>=GRID.lines;$('lessline').disabled=c.lines.length<2}
 let soon=0;
 function setTune(lines,wait=0){if(song.tune!=='mine')forget();song.custom={lines};song.tune='mine';$('tune').value='mine';grid();keep();clearTimeout(soon);soon=setTimeout(()=>sync(false),wait)}
 const linesNow=()=>(song.custom||FIRST_TUNE()).lines.map(l=>l.slice());
 function blip(m){audio();const o=ctx.createOscillator(),g=ctx.createGain(),t=ctx.currentTime;o.type='triangle';o.frequency.value=440*2**((m-69)/12);g.gain.setValueAtTime(.25,t);g.gain.exponentialRampToValueAtTime(.001,t+.35);o.connect(g).connect(ctx.destination);o.start(t);o.stop(t+.36)}
-$('grid').onclick=e=>{const{n,s,m}=e.target.dataset;if(m===undefined)return;const l=linesNow(),on=l[n][s]!==+m;l[n][s]=on?+m:0;if(on)blip(+m);setTune(l,700);$('grid').querySelector(`[data-n="${n}"][data-s="${s}"][data-m="${m}"]`).focus({preventScroll:true})};
+$('grid').onclick=e=>{const{n,s,m}=e.target.dataset;if(m===undefined)return;const l=linesNow(),on=l[n][s]!==+m;l[n][s]=on?+m:0;if(on&&m>0)blip(+m);setTune(l,700);$('grid').querySelector(`[data-n="${n}"][data-s="${s}"][data-m="${m}"]`).focus({preventScroll:true})};
 $('moreline').onclick=()=>{const l=linesNow();l.push(l[l.length-1].slice());setTune(l)};
 $('lessline').onclick=()=>setTune(linesNow().slice(0,-1));
 // a wandering tune on the five notes that never clash, coming home to C
@@ -383,7 +383,8 @@ function tuneKeys(){if($('advanced').hidden||!$('live').open)return;const v=chos
   const set=keyset=Array(13).fill(null);sets.set(id,set);if(sets.size>4)sets.delete(sets.keys().next().value);
   set.forEach((_,i)=>queue.push({job:{part:'note',once:1,tune:null,bpm:80,midi:60+i+shift,text,voice},key:id+i,res:r=>{set[i]=r;ready()},rej:e=>{sets.delete(id);$('keynote').textContent=e.message}}));ready();if(booted)pump()}
 function ready(){const n=keyset.filter(Boolean).length;$('keys').querySelectorAll('button').forEach((b,i)=>b.disabled=!keyset[i]);$('keynote').textContent=n<13?`Learning the notes: ${n} of 13.`:'Ready. Tap the keys, or use the letters on your keyboard.'}
-function press(i){const r=keyset?.[i];if(!r||held.has(i))return;audio();const s=ctx.createBufferSource(),g=ctx.createGain();s.buffer=buf(ctx,r);g.gain.value=.9;s.connect(g).connect(bus);s.start(0,.05);const me={v:chosen('player'),r,t:ctx.currentTime-.05};talking=me;held.set(i,{s,g,me});$('keys').children[i].classList.add('on');s.onended=()=>{if(talking===me)talking=null}}
+let presses=0;
+function press(i){const r=keyset?.[i];if(!r||held.has(i))return;presses++;audio();const s=ctx.createBufferSource(),g=ctx.createGain();s.buffer=buf(ctx,r);g.gain.value=.9;s.connect(g).connect(bus);s.start(0,.05);const me={v:chosen('player'),r,t:ctx.currentTime-.05};talking=me;held.set(i,{s,g,me});$('keys').children[i].classList.add('on');s.onended=()=>{if(talking===me)talking=null}}
 function lift(i){const h=held.get(i);if(!h)return;held.delete(i);h.g.gain.setTargetAtTime(0,ctx.currentTime,.06);h.s.stop(ctx.currentTime+.4);if(talking===h.me)talking=[...held.values()].pop()?.me||null;$('keys').children[i].classList.remove('on')}
 const keyOf=e=>e.target.closest('[data-key]')?.dataset.key,touches=new Map();
 $('keys').onpointerdown=e=>{const k=keyOf(e);if(k===undefined)return;touches.set(e.pointerId,+k);press(+k)};
@@ -391,6 +392,48 @@ for(const t of['pointerup','pointercancel'])addEventListener(t,e=>{if(touches.ha
 $('keys').onclick=e=>{const k=keyOf(e);if(k!==undefined&&e.detail===0){press(+k);setTimeout(()=>lift(+k),600)}};
 addEventListener('keydown',e=>{if(e.repeat||$('advanced').hidden||!$('live').open||/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName)||e.ctrlKey||e.metaKey||e.altKey)return;const i=KEYS.indexOf(e.key.toLowerCase());if(i>=0)press(i)});
 addEventListener('keyup',e=>{const i=KEYS.indexOf(e.key.toLowerCase());if(i>=0)lift(i)});addEventListener('blur',()=>[...held.keys()].forEach(lift));
+/* hum a tune, or record the live keys: count in, listen along to the clicks, then hand the notes to the choir */
+let take=null;
+const tempo=()=>Math.round(buildTune(FIRST_TUNE()).bpm*song.speed);
+function tick(at,strong){const o=ctx.createOscillator(),g=ctx.createGain();o.frequency.value=strong?2100:1700;g.gain.setValueAtTime(0,at);g.gain.linearRampToValueAtTime(strong?.16:.06,at+.002);g.gain.exponentialRampToValueAtTime(.0005,at+.04);o.connect(g).connect(ctx.destination);o.start(at);o.stop(at+.05);return o}
+function listen({button,lines,read,lag=0,close=()=>{},go}){
+  if(playing)stop();const bpm=tempo(),beat=60/bpm,start=ctx.currentTime+.35+4*beat,frames=[],clicks=[],was=button.textContent,note=$('takenote'),c=$('trace');
+  for(let i=-4;i<lines*8;i++)clicks.push(tick(start+i*beat,i<0||i%4===0));
+  button.closest('details').append($('take'));$('take').hidden=false;button.textContent='Done';note.textContent='Get ready.';
+  const d=Math.min(devicePixelRatio||1,2),b=c.getBoundingClientRect(),W=b.width,H=b.height,g=c.getContext('2d'),p=Painter.brush(g,3);c.width=W*d;c.height=H*d;g.scale(d,d);g.drawImage(paintScene(W,H,H*.66),0,0,W,H);g.lineCap='round';
+  g.fillStyle='#ffffff66';for(let i=0;i<lines*8;i++)g.fillRect(i/(lines*8)*W,0,i%8?1:3,H);
+  let base=null,drawn=-1;
+  const end=keep=>{clearInterval(take.timer);take=null;for(const o of clicks)try{o.stop()}catch{}close();button.textContent=was;delete c.dataset.t;
+    if(!keep){$('take').hidden=true;return}const got=Hum.lines(frames,bpm,lines);
+    if(!got){note.textContent='No tune came through. Check the microphone is on, get a little closer, and try again.';return}
+    adopt(got);const n=got.flat().filter(q=>q>0).length;note.innerHTML=`<span>Caught ${n} ${n===1?'note':'notes'}. The choir is learning it.</span><button data-to="maker">Fix the notes</button><button data-to="stage">Watch them sing</button>`};
+  take={end,timer:setInterval(()=>{const t=ctx.currentTime-start;c.dataset.t=t;
+    const words=t<0?(t<-4*beat?'Get ready.':String(Math.ceil(-t/beat))):`${go} Line ${Math.min(lines,Math.floor(t/beat/8)+1)} of ${lines}.`;if(note.textContent!==words)note.textContent=words;
+    if(t>-.15){const r=read();frames.push({...r,t:t-lag});
+      if(r.hz&&t-drawn>.045){drawn=t;const m=12*Math.log2(r.hz/440)+69;base??=m;const x=t/(lines*8*beat)*W;p.dab(x,clamp(H*.5-(m-base)*H/26,8,H-8),-.1,15,9,[[255,226,106],[255,127,92],[244,120,159]][Math.floor(t/beat)%3])}}
+    if(t>lines*8*beat+.25)end(true)},20),begun:()=>ctx.currentTime>start};
+}
+// one step back: what was there before stays behind "Back to my song"
+function adopt(lines){
+  const was=T().words,typed=$('text').value.trim();song.text=typed;kept||=pack();
+  if(!typed||typed===was||/^(la\s*)+$/.test(typed))song.text=lines.map(l=>'la '.repeat(l.filter(q=>q>0).length).trim()).filter(Boolean).join('\n');
+  song.custom={lines};song.tune='mine';shown='';perform(clean(pack()));tries()}
+$('takenote').onclick=e=>{const to=e.target.dataset.to;if(to==='maker')reveal('maker');else if(to)scrollTo({top:0,behavior:calm?'auto':'smooth'})};
+const setSpeed=v=>{song.speed=v;$('speed').value=$('humspeed').value=String(v)};
+$('humgo').onclick=async()=>{
+  if(take){take.end(take.begun());return}audio();const note=$('takenote'),fail=t=>{$('hum').append($('take'));$('take').hidden=false;note.textContent=t};
+  if(!navigator.mediaDevices?.getUserMedia){fail('This browser will not share a microphone with this page. Try it at the web address, in an up-to-date browser.');return}
+  $('humgo').disabled=true;let mic;
+  try{mic=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}})}
+  catch(e){fail(e.name==='NotAllowedError'?'The microphone is blocked. Allow it for this page in your browser, then try again.':'No microphone was found. Plug one in and try again.');return}
+  finally{$('humgo').disabled=false}
+  setSpeed(+$('humspeed').value);
+  const from=ctx.createMediaStreamSource(mic),ear=ctx.createAnalyser();ear.fftSize=2048;from.connect(ear);const x=new Float32Array(2048);
+  listen({button:$('humgo'),lines:+$('humlines').value,go:'Hum!',lag:1024/ctx.sampleRate+(ctx.outputLatency||0),read(){ear.getFloatTimeDomainData(x);return Hum.pitch(x,ctx.sampleRate)},close(){from.disconnect();for(const t of mic.getTracks())t.stop()}})};
+$('livego').onclick=()=>{if(take){take.end(take.begun());return}if(!keyset?.every(Boolean)){$('keynote').textContent='One moment, still learning the notes.';return}audio();let seen=presses;
+  listen({button:$('livego'),lines:4,go:'Play!',read(){const k=[...held.keys()].pop(),hit=presses!==seen;seen=presses;return{hz:k===undefined?0:440*2**((k-9)/12),level:k===undefined?0:1,hit}}})};
+for(const id of['hum','live'])$(id).addEventListener('toggle',()=>{if(take&&!$(id).open&&$(id).contains($('take')))take.end(false)});
+addEventListener('pagehide',()=>take?.end(false));
 $('live').ontoggle=tuneKeys;$('player').onchange=$('sound').onchange=tuneKeys;
 
 form();cards();requestAnimationFrame(paint);

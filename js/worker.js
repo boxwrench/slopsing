@@ -16,13 +16,15 @@ function choirWorker(){
   const hz=m=>440*2**((m-69)/12);
   /* words onto a phrase's notes: after src/song/fit.ts in CHIMERA */
   function fitLine(line,phrase){
-    const n=line.length,notes=phrase.map(([midi,beats])=>({midi,beats}));if(!n)return[];
-    while(notes.length<n){let k=0;notes.forEach((q,i)=>{if(q.beats>notes[k].beats)k=i});const q=notes[k];notes.splice(k,1,{midi:q.midi,beats:q.beats/2},{midi:q.midi,beats:q.beats/2})}
-    while(notes.length>2*n){let k=0;for(let i=1;i<Math.max(1,notes.length-2);i++)if(notes[i].beats+notes[i+1].beats<notes[k].beats+notes[k+1].beats)k=i;notes.splice(k,2,{midi:notes[k].midi,beats:notes[k].beats+notes[k+1].beats})}
+    const n=line.length,notes=[];if(!n)return[];
+    // rests travel with the notes: pre is silence before one, post is silence after the last
+    let quiet=0;for(const[midi,beats]of phrase)if(midi){notes.push({midi,beats,pre:quiet,post:0});quiet=0}else quiet+=beats;notes.at(-1).post=quiet;
+    while(notes.length<n){let k=0;notes.forEach((q,i)=>{if(q.beats>notes[k].beats)k=i});const q=notes[k];notes.splice(k,1,{...q,beats:q.beats/2,post:0},{...q,beats:q.beats/2,pre:0})}
+    while(notes.length>2*n){let k=0;for(let i=1;i<Math.max(1,notes.length-2);i++)if(notes[i].beats+notes[i+1].beats<notes[k].beats+notes[k+1].beats)k=i;const a=notes[k],z=notes[k+1];notes.splice(k,2,{midi:a.midi,beats:a.beats+z.pre+z.beats,pre:a.pre,post:z.post})}
     const m=notes.length,at=j=>n-1-Math.floor((m-1-j)*n/m);
-    return notes.map((q,j)=>{const s=line[at(j)],held=j>0&&at(j-1)===at(j);
+    return notes.map((q,j)=>{const s=line[at(j)],held=j>0&&at(j-1)===at(j)&&!q.pre;
       const syl=held?{text:'~',onset:[],nucleus:s.nucleus,coda:[],melisma:true,wordEnd:s.wordEnd,phraseEnd:false,...(s.offglideShare!==undefined?{offglideShare:s.offglideShare}:{})}:{...s,phraseEnd:false};
-      if(j===m-1)syl.phraseEnd=true;return{...q,syl}});
+      if(j===m-1||notes[j+1].pre)syl.phraseEnd=true;return{...q,syl}});
   }
   const SAY={auld:'old',syne:'sign',"o'":'of',"op'ning":'ope ning'};
   const spoken=t=>t.replace(/[\w']+/g,w=>SAY[w.toLowerCase()]||w);
@@ -44,11 +46,11 @@ function choirWorker(){
     const P=j.tune.phrases,ch=j.tune.chords,bar=j.tune.bar,pick=j.tune.pickup,L=ch.reduce((a,c)=>a+c[2],0);
     if(j.part==='ooh'){const s=syl('ooh'),a=syl('ah'),out=[];let p=j.seat%2?72:67;ch.forEach((c,i)=>{p=near(c,p,60,77);out.push({midi:p,beats:c[2],syl:{...(i%4===3?a:s),phraseEnd:i%2===1||i===ch.length-1}})});return out}
     if(j.part==='bom'){const s=syl('bom'),d=syl('doo'),out=[];for(let b=0;b<L;b++){const c=chordAt(ch,b),k=((b-pick)%bar+bar)%bar,root=near([c[0],'M'],43,38,50)&&(36+(c[0]%12));out.push({midi:k===0?root:k===2?root+7:bar===3?root+(k===1?7:4):root,beats:1,syl:{...(k===0?s:d),phraseEnd:k===bar-1||b===L-1}})}return out}
-    const lines=linesOf(j.text,P);if(!lines.length)return[];
-    const lead=P.flatMap((p,i)=>fitLine(lines[i],p));
-    const wait=P.flatMap((p,i)=>lines[i].length?[]:[i]);if(wait.length)throw Error('Not enough words for this tune.');
+    const sung=P.filter(p=>p.some(n=>n[0])),lines=linesOf(j.text,sung);if(!lines.length)return[];
+    if(lines.some(l=>!l.length))throw Error('Not enough words for this tune.');
+    const lead=[];let quiet=0,at=0;for(const p of P){if(!sung.includes(p)){quiet+=p.reduce((a,n)=>a+n[1],0);continue}const l=fitLine(lines[at++],p);l[0].pre+=quiet;quiet=0;lead.push(...l)}lead.at(-1).post+=quiet;
     let b=j.part==='echo'?2:0;
-    return lead.map(n=>{const c=chordAt(ch,b+.01),m=n.midi;b+=n.beats;
+    return lead.map(n=>{b+=n.pre;const c=chordAt(ch,b+.01),m=n.midi;b+=n.beats+n.post;
       const midi=j.part==='high'?near(c,m+4,m+3,m+10):j.part==='low'?near(c,m-4,m-10,m-3):j.part==='bass'?36+c[0]%12:j.part==='echo'?near(c,m,m-3,m+3):m;return{...n,midi}});
   }
   function octave(notes,mid){const w=notes.reduce((a,n)=>a+n.midi*n.beats,0)/notes.reduce((a,n)=>a+n.beats,0),s=12*Math.round((mid-w)/12);return notes.map(n=>({...n,midi:n.midi+s}))}
@@ -89,7 +91,10 @@ function choirWorker(){
       let ns=partNotes(j);if(!ns.length)throw Error('Type some words first.');
       ns=octave(ns,v.mid+(j.part==='high'?4:j.part==='low'?-3:j.part==='bass'||j.part==='bom'?-7:0));
       const t0=pre+(j.part==='echo'?2*beat:0);tone(hz(ns[0].midi),9);
-      const p=call('planSong',{notes:ns,options:{body,bpm:j.bpm,t0,vibrato:v.vib}});schedule(h,p.gestures);end=Math.max(end,p.end+.5);
+      // one plan for each stretch between rests
+      const gs=[];let at=t0,from=t0,run=[];const sing=()=>{if(!run.length)return;const p=call('planSong',{notes:run,options:{body,bpm:j.bpm,t0:from,vibrato:v.vib}});gs.push(...p.gestures);end=Math.max(end,p.end+.5);run=[]};
+      for(const{midi,beats,syl,pre=0,post=0}of ns){if(pre){sing();at+=pre*beat}if(!run.length)from=at;run.push({midi,beats,syl});at+=beats*beat;if(post){sing();at+=post*beat}}
+      sing();schedule(h,gs);
     }
     // anim holds six numbers for every 20 ms: lip opening, three shapes of the mouth, loudness and pitch in Hz (0 for animals)
     // render, folding what comes before the first beat and after the last one back into the loop

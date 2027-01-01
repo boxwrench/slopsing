@@ -43,7 +43,18 @@ if(isMainThread){
   want(tone(pair(330),2)>tone(pair(233),2)*1.5,'notes in harmony do not trade colours more than clashing ones');want(tone(pair(233),1)>tone(pair(330),1)*1.5,'clashing notes do not look different');
   want(trail(pair(330))!==trail(pair(330,'another song')),'two songs paint the same sky');want(trail(pair(330))===trail(pair(330)),'the same song grows a different picture');
   const high=hz=>{const d=fly('one',[voice(1,'ada','lead',500,hz,RED)]).all.filter(q=>q.key===1);return d.reduce((a,q)=>a+q.y,0)/d.length};want(high(700)<high(180)-60,'high notes do not climb');
+  // humming: made-up voices, out of tune, late, low and wobbly, with a breath in the middle
+  const Hum=vm.runInNewContext(read('js/hum.js')+';Hum'),SONG=[[67,0,-1,0,64,0,-1,67,72,0,0,0,-1,0,0,0],[65,0,64,0,62,0,62,0,60,0,0,0,0,0,-1,0]];
+  const spread=l=>{let n=-1;return l.flat().map(v=>n=v||n).join()};
+  const hum=(bpm,shift,late,wobble)=>{const sr=48000,step=30/bpm,cells=SONG.flat(),x=new Float32Array(Math.ceil((cells.length*step+.3)*sr));let ph=0,amp=0,f=200,now=-1;
+    for(let i=0;i<x.length;i++){const s=(i/sr-late)/step,k=Math.floor(s);if(s>=0&&k<cells.length&&cells[k])now=cells[k];const end=cells[k+1]&&s-k>.86;amp+=((now>0&&s>=0&&s<cells.length?(end?.1:1):0)-amp)*.0012;if(now>0)f+=(440*2**((now+shift-69)/12)-f)*.0008;ph+=f*2**(wobble*Math.sin(i/sr*34)/12)/sr;for(let h=1;h<5;h++)x[i]+=Math.sin(2*Math.PI*ph*h)/h*.12*amp}
+    const frames=[];for(let t=0;(t*sr|0)+2048<x.length;t+=.021){const at=t*sr|0;frames.push({...Hum.pitch(x.subarray(at,at+2048),sr),t:t+1024/sr})}return Hum.lines(frames,bpm,2)};
+  for(const[name,...o]of[['a low voice',104,-19,.08,.2],['an off-key voice',85,-4.6,.05,.2],['a late, wobbly voice',125,3,.14,.5]]){const got=hum(...o);want(got&&spread(got)===spread(SONG),`humming: ${name} was heard as ${JSON.stringify(got)}`)}
+  want(Hum.lines(Array.from({length:300},(_,i)=>({t:i*.02,...Hum.pitch(new Float32Array(2048),48000)})),104,2)===null,'humming: hears a tune in silence');
+  const rests=A.buildTune({lines:SONG});want(rests.phrases[0].some(n=>n[0]===0)&&rests.phrases.every(p=>sum(p,n=>n[1])===8),'rests break the beat count');
   const jobs=[];
+  const LATE={lines:[[-1,0,0,0,67,0,0,0,-1,0,0,0,64,0,-1,0],[-1,...Array(15).fill(0)],[60,0,0,0,62,0,0,0,64,0,0,0,-1,0,0,0]]};
+  for(const[k,c]of Object.entries({rests:{lines:SONG},'a silent line':LATE,'nothing but silence':{lines:[Array(16).fill(-1)]}}))for(const part of['lead','high','bass','echo','say','ooh'])for(const text of['la la la','these are quite a few more words than there are any notes for\nso they have to share']){const t=A.buildTune(A.cleanTune(c));jobs.push([`${k}, ${part}`,{part,tune:t,bpm:104,text,voice:A.SINGERS[A.PARTS[part][1]],seat:0}])}
   for(const bar of [3,4]){
     const tune=Object.values(tunes).find(t=>t.bar===bar);
     A.BEATS[bar].forEach((beat,i)=>{

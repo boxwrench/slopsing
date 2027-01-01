@@ -81,6 +81,28 @@ const flows={
       check(await change(p,'booth',300)===0,'and the creature by the keys is still');
       await p.ev(`document.activeElement.blur();dispatchEvent(new KeyboardEvent('keydown',{key:'a'}))`);check(await change(p,'booth',300)>20,'until you play a note, when its mouth opens');
     }finally{await p.close()}},
+  async 'humming'(url){const p=await open(url);try{
+    // a pretend microphone that hums along with the clicks, an octave low: C D E G, a breath, then E and C
+    const TUNE=[60,0,62,0,64,0,67,0,-1,0,64,0,60,0,0,0];
+    await p.ev(`window.deny=true;navigator.mediaDevices.getUserMedia=async()=>{if(window.deny)throw new DOMException('no','NotAllowedError');const c=new AudioContext(),o=c.createOscillator(),g=c.createGain(),d=c.createMediaStreamDestination();o.type='triangle';g.gain.value=0;o.connect(g).connect(d);o.start();const T=${JSON.stringify(TUNE)};
+      const step=30/104;setInterval(()=>{const t=+$('trace').dataset.t,s=Math.floor(t/step);if(!(t>=0)||s>15){g.gain.value=0;return}let n=-1,at=0;for(let i=0;i<=s;i++)if(T[i]){n=T[i];at=i}if(n>0){o.frequency.value=440*2**((n-12-69)/12);g.gain.value=t/step-at<.15?.02:.4}else g.gain.value=0},5);window.mic=d.stream;return d.stream}`);
+    const note=()=>p.ev(`return $('takenote').textContent`),sees=async(re,ms=20000)=>{for(const t=Date.now();Date.now()-t<ms;await wait(100))if(re.test(await note()))return true;return false},mine=await p.ev(`${type('my own precious words')}return $('tune').value`);
+    await p.ev(`$('turn').querySelector('[data-open=hum]').click()`);check(await p.ev(`return !$('advanced').hidden&&$('hum').open&&$('humgo').offsetWidth>0`),'Your turn leads to humming');
+    await p.ev(`$('humlines').value='1';$('humgo').click()`);check(await sees(/blocked/,3000),'a blocked microphone is explained');
+    await p.ev(`deny=false;$('humgo').click()`);check(await sees(/^[1-4]$/,5000),'it counts in');
+    await p.ev(`$('humgo').click()`);check(await p.ev(`return $('take').hidden&&$('humgo').textContent==='Start humming'&&mic.getTracks().every(t=>t.readyState==='ended')&&$('tune').value===${JSON.stringify(mine)}`),'stopping during the count changes nothing and lets go of the microphone');
+    await p.ev(`$('humgo').click()`);check(await sees(/^Hum!/,8000),'then listens');check(await sees(/^Caught 6 notes/),'six hummed notes are caught');
+    const grid=()=>p.ev(`return Array.from({length:16},(_,s)=>{const b=$('grid').querySelector('.on[data-n="0"][data-s="'+s+'"]');return b?+b.dataset.m:0}).join()`);
+    check(await grid()===TUNE.join(),'notes, timing and the breath land on the grid: '+await grid());check(await p.ev(`return mic.getTracks().every(t=>t.readyState==='ended')&&$('text').value==='my own precious words'`),'the microphone is off and the words are kept');
+    check(await p.until(/Everyone is singing/),'the choir sings the hum');
+    await p.ev(`$('share').click()`);await wait(200);const link=await p.ev('return window.copied');
+    await p.ev(`$('try').querySelector('[data-x=back]').click()`);check(await p.ev(`return $('tune').value`)===mine,'Back to my song undoes it');
+    check(await p.go(link)&&await grid()===TUNE.join(),'a hummed tune survives a link, breath and all');
+    // the live keys, played in time
+    await p.ev(`$('turn').querySelector('[data-open=live]').click()`);for(let i=0;i<150&&!/^Ready/.test(await p.ev(`return $('keynote').textContent`));i++)await wait(100);
+    await p.ev(`document.activeElement.blur();$('speed').value='1';$('livego').click();const K={0:'a',2:'d',4:'g',6:'g',8:'a'};let was=-1,down;const go=setInterval(()=>{const t=+$('trace').dataset.t,s=Math.floor(t/(30/104));if(!(t>=0))return;if(s!==was){was=s;if(down&&(K[s]||s===10)){dispatchEvent(new KeyboardEvent('keyup',{key:down}));down=null}if(K[s]){down=K[s];dispatchEvent(new KeyboardEvent('keydown',{key:down}))}}if(s>=12){clearInterval(go);$('livego').click()}},4)`);
+    check(await sees(/^Caught 5 notes/,15000),'five played notes are recorded: '+await note());check((await grid()).startsWith('60,0,64,0,67,0,67,0,60,0,-1'),'and land where they were played: '+await grid());
+  }finally{await p.close()}},
   async 'undo'(url){const p=await open(url);try{
     const words=`return $('text').value+'|'+$('cards').querySelector('[data-k=own]').value`,label=()=>p.ev(`return $('original').textContent`);
     await p.ev(`${type('mine')}${own('first')}$('original').click();$('original').click()`);check(await p.ev(words)==='mine|first','an immediate undo brings back both kinds of words');
