@@ -78,7 +78,11 @@ footer{background:var(--ink);color:#fff}footer p{margin:0;max-width:75ch}footer 
 </div></div></section>
 <footer class="pad"><div class="w"><p>The voices are <a href="https://github.com/jamesondh/chimera-vocal-synth">CHIMERA</a> by Jameson Hodge (MIT licence): a simulated airway with lungs, vocal folds, tongue and lips, with no recordings. Pronunciations come from the CMU Pronouncing Dictionary, Copyright (C) 1993-2015 Carnegie Mellon University. The full notices are in <a href="licenses.txt">licenses.txt</a>.</p></div></footer>
 </main>
-<script>const ENGINE='chimera.wasm'</script>
+<script>
+const ENGINE='chimera.wasm';
+// Where share links point when this page is opened from a folder. Change it if you host your own copy.
+const SITE='https://boxwrench.github.io/slopsing/';
+</script>
 <script src="js/data.js"></script>
 <script src="js/creatures.js"></script>
 <script src="js/worker.js"></script>

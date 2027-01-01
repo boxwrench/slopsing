@@ -1,0 +1,75 @@
+// Clicks through the real page in headless Chrome. Run: node tests/browser.js
+// Needs Node 22 or later, and Chrome or Chromium (set CHROME to its path if it isn't found).
+const {spawn,spawnSync}=require('child_process'),http=require('http'),fs=require('fs'),path=require('path'),os=require('os');
+const root=path.resolve(process.argv[2]||path.join(__dirname,'..')),wait=ms=>new Promise(r=>setTimeout(r,ms));
+const TYPES={'.html':'text/html','.js':'text/javascript','.wasm':'application/wasm','.txt':'text/plain','.jpg':'image/jpeg'};
+const chrome=process.env.CHROME||['google-chrome','chromium','chromium-browser','/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find(c=>!spawnSync(c,['--version']).error);
+if(!chrome){console.error('Chrome was not found. Set CHROME to its path.');process.exit(1)}
+let failed=0;const check=(ok,what)=>{console.log(ok?'ok  ':'FAIL',what);if(!ok)failed++};
+
+// one browser with one page; each flow gets its own so they can run side by side
+async function open(url){
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'slopsing-')),p=spawn(chrome,['--headless=new','--mute-audio','--no-first-run','--remote-debugging-port=0','--autoplay-policy=no-user-gesture-required','--user-data-dir='+dir,'about:blank'],{stdio:'ignore'});
+  let port,page;for(let i=0;i<80&&!page;i++){await wait(200);try{port=fs.readFileSync(path.join(dir,'DevToolsActivePort'),'utf8').split('\n')[0];page=(await(await fetch(`http://127.0.0.1:${port}/json`)).json()).find(t=>t.type==='page')}catch{}}
+  if(!page){p.kill();throw Error('Chrome did not start')}
+  const ws=new WebSocket(page.webSocketDebuggerUrl),open=new Map();let n=0;await new Promise(r=>ws.onopen=r);
+  ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.id){open.get(m.id)(m.result);open.delete(m.id)}else if(m.method==='Runtime.exceptionThrown')check(false,'script error: '+m.params.exceptionDetails.exception?.description)};
+  const send=(method,params={})=>new Promise(r=>{open.set(++n,r);ws.send(JSON.stringify({id:n,method,params}))});
+  const ev=async e=>{const r=await send('Runtime.evaluate',{expression:`(()=>{const $=i=>document.getElementById(i);${e}})()`,returnByValue:true});if(r.exceptionDetails)throw Error(r.exceptionDetails.exception?.description);return r.result.value};
+  const until=async(re,ms=30000)=>{for(const t=Date.now();Date.now()-t<ms;await wait(100))if(re.test(await ev(`return $('status')?.textContent||''`)))return true;return false};
+  await send('Runtime.enable');await send('Page.enable');
+  // count the loops that start, and catch what would go on the clipboard
+  await send('Page.addScriptToEvaluateOnNewDocument',{source:`window.loops=0;const s=AudioBufferSourceNode.prototype.start;AudioBufferSourceNode.prototype.start=function(...a){if(this.loop&&!(this.context instanceof OfflineAudioContext))loops++;return s.apply(this,a)};Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async t=>{window.copied=t}}})`});
+  const go=async u=>{await send('Page.navigate',{url:'about:blank'});await wait(150);await send('Page.navigate',{url:u});return until(/Everyone is ready/)};
+  if(!await go(url)){p.kill();throw Error('the page never got ready: '+url)}
+  return{ev,until,go,close:async()=>{const gone=new Promise(r=>p.once('exit',r));p.kill();await gone;fs.rmSync(dir,{recursive:true,force:true,maxRetries:5,retryDelay:100})}};
+}
+const type=t=>`$('text').value=${JSON.stringify(t)};$('text').dispatchEvent(new Event('input',{bubbles:true}));`;
+const own=t=>`{const o=$('cards').querySelector('[data-k=own]');o.value=${JSON.stringify(t)};for(const e of['input','change'])o.dispatchEvent(new Event(e,{bubbles:true}))}`;
+const stored=`return JSON.parse(localStorage.getItem('creature-choir')).text`;
+
+const flows={
+  async 'play uses what is typed'(url){const p=await open(url);try{
+    for(const[id,name]of[['play','Play'],['build','Build up'],['make','Sing these words']]){
+      // the starting choir has two singers without words; only those may start before the new words are learned
+      const n=await p.ev(`loops=0;${type('brand new words for '+id)}$('${id}').click();return loops`);
+      check(n<=2,`${name}: nobody starts with the old words (${n} started at once)`);check(await p.ev(stored)==='brand new words for '+id,`${name}: the new words are used`);
+      check(await p.until(/Everyone is singing/),`${name}: everyone joins in`);await p.ev(`$('play').click()`);
+      await p.ev(`${type('  ')}$('${id}').click()`);check(await p.ev(`return $('status').textContent==='Type some words first.'&&$('play').textContent==='Play'`),`${name}: an empty box is refused`)}
+  }finally{await p.close()}},
+  async 'export waits for the right sound'(url){const p=await open(url);try{
+    const held=async(what,js)=>check(!/Mixing|Recording/.test(await p.ev(js+`return $('status').textContent`)),what);
+    await held('video waits after Sing these words',`${type('fresh words one')}$('make').click();$('vid').click();`);await p.until(/Everyone is singing/);
+    await held('audio waits after Sing these words',`${type('fresh words two')}$('make').click();$('wav').click();`);await p.until(/Everyone is singing/);
+    await held('audio waits when words are typed but not sung',`${type('fresh words three')}$('wav').click();`);await p.until(/Everyone is singing/);
+    await held('audio waits after several quick edits',`for(const w of['aa','bb','cc','dd']){$('text').value=w+' quick';$('make').click()}$('wav').click();`);check(await p.until(/Everyone is singing/),'the choir catches up with quick edits');
+    check(/Mixing/.test(await p.ev(`$('wav').click();return $('status').textContent`)),'export starts once everyone is ready');
+  }finally{await p.close()}},
+  async 'undo'(url){const p=await open(url);try{
+    const words=`return $('text').value+'|'+$('cards').querySelector('[data-k=own]').value`,label=()=>p.ev(`return $('original').textContent`);
+    await p.ev(`${type('mine')}${own('first')}$('original').click();$('original').click()`);check(await p.ev(words)==='mine|first','an immediate undo brings back both kinds of words');
+    await p.ev(`$('original').click();${own('newer')}`);check(await label()==='Original words'&&/\|newer$/.test(await p.ev(words)),'editing a singer\'s words ends the undo');
+    await p.ev(`${type('mine again')}$('original').click()`);check(/^Undo/.test(await label()),'undo is offered again');
+    await p.ev(`$('roll').click()`);check(await label()==='Original words','rolling a new tune ends the undo');
+  }finally{await p.close()}},
+  async 'voice lists'(url){const p=await open(url);try{
+    const keys=()=>p.ev(`return $('keynote').textContent`),ready=async()=>{for(let i=0;i<150&&!/^Ready/.test(await keys());i++)await wait(100);return /^Ready/.test(await keys())};
+    await p.ev(`$('live').open=true`);check(await ready(),'the live keys get ready');
+    const r=await p.ev(`const ids=[$('speaker').value,$('player').value];const w=$('cards').querySelector('[data-k=who]');w.value='ogre';w.dispatchEvent(new Event('change',{bubbles:true}));return['speaker','player'].map((i,k)=>$(i).selectedOptions[0].textContent+($(i).value===ids[k]))`);
+    check(r.join()==='Lord Loaftrue,Lord Loaftrue','both lists follow a changed creature and keep the choice');
+    check(/^Learning/.test(await keys())&&await ready(),'the live keys load the new voice');
+  }finally{await p.close()}},
+  async 'share from a folder'(url){let p=await open('file://'+path.join(root,'index.html'));let link;try{
+    await p.ev(`${type('Zoë sings\n"loudly" 🎵')}${own('ribbit')}const w=$('cards').querySelector('[data-k=who]');w.value='pip';w.dispatchEvent(new Event('change',{bubbles:true}));const v=$('cards').querySelector('[data-k=vol]');v.value=.4;v.dispatchEvent(new Event('input',{bubbles:true}));$('tune').value='stomp';$('tune').dispatchEvent(new Event('change'));$('share').click()`);await wait(200);link=await p.ev('return window.copied');
+  }finally{await p.close()}
+    check(/^https:\/\/[^#]+#song=/.test(link||'')&&!link.includes(root),'the link is a web address with no folder in it');
+    p=await open(url+'#song='+(link||'').split('#song=')[1]);try{
+      check(await p.ev(`const c=$('cards'),q=k=>c.querySelector('[data-k='+k+']').value;return[$('text').value,$('tune').value,q('who'),q('own'),q('vol')].join('|')`)==='Zoë sings\n"loudly" 🎵|stomp|pip|ribbit|0.4','words, tune, voice and mix arrive in a fresh browser');
+    }finally{await p.close()}},
+};
+const server=http.createServer((q,s)=>{const f=path.join(root,decodeURIComponent(new URL(q.url,'http://x').pathname).replace(/\/$/,'/index.html'));if(!f.startsWith(root+path.sep)||!fs.existsSync(f)){s.writeHead(404);return s.end()}s.writeHead(200,{'content-type':TYPES[path.extname(f)]||'application/octet-stream'});fs.createReadStream(f).pipe(s)});
+server.listen(0,'127.0.0.1',async()=>{
+  const url=`http://127.0.0.1:${server.address().port}/`,list=Object.entries(flows);
+  await Promise.all([0,1].map(async()=>{for(let f;f=list.shift();)try{await f[1](url)}catch(e){check(false,f[0]+': '+e.message)}}));
+  console.log(failed?`${failed} problems.`:'All good.');process.exit(failed?1:0);
+});

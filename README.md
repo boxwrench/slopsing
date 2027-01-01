@@ -52,6 +52,8 @@ There is no build step and nothing to install.
 
 After a minute or two the page is at `https://YOUR-NAME.github.io/YOUR-REPO/`.
 
+If you host your own copy, change `SITE` near the bottom of index.html to your address. Share links made from a double-clicked copy point there.
+
 ## Build more in code
 
 Almost everything you would want to add is a line or two in [js/data.js](js/data.js).
@@ -73,8 +75,9 @@ Notes are `[MIDI pitch, beats]`, where 60 is middle C. Chords are `[root, 'M' or
 Then check your work with [Node.js](https://nodejs.org):
 
     node tests/check.js
+    node tests/browser.js
 
-It checks that the beats add up and every singer has a painting, then sings every tune through the real engine.
+The first checks that the beats add up and every singer has a painting, then sings every tune through the real engine. The second clicks through the page in Chrome or Chromium.
 
 ## What is where
 
@@ -91,7 +94,7 @@ It checks that the beats add up and every singer has a painting, then sings ever
 | licenses.txt | Notices for the two files above. Keep this if you share the project |
 | js/offline.js | The engine and dictionary packed up for double-clicking index.html. Online visitors never download it |
 | tests/pack-offline.js | Remakes js/offline.js after the engine or dictionary changes |
-| tests/check.js | The check described above |
+| tests/check.js, tests/browser.js | The checks described above |
 
 ## Good to know
 

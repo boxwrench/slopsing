@@ -39,10 +39,11 @@ async function boot(){
 function done(e){const k=e.target,j=k.job;k.free=true;k.job=null;if(e.data.err)j.rej(Error(e.data.err));else j.res(e.data.ok);pump()}
 function pump(){for(const k of workers)if(k.free&&queue.length){const j=queue.shift();k.free=false;k.job=j;k.postMessage({job:j.job})}}
 const moody=v=>{const{name,pitch,pace,...m}=MOODS[song.talk.mood];return{...v,...m,say:v.say*pitch*song.talk.pitch}};
-function jobOf(v,i){const own=v.own.trim(),words=/^(ooh|bom|beat|cat|elephant)$/.test(v.part)?'':own||song.text;
+const WORDLESS=/^(ooh|bom|beat|cat|elephant)$/;
+function jobOf(v){const own=v.own.trim(),words=WORDLESS.test(v.part)?'':own||song.text;
   return{part:v.part,tune:T(),bpm:bpm(),text:words,voice:v.part==='cat'||v.part==='elephant'?{}:v.part==='say'?moody(SINGERS[v.who]):SINGERS[v.who],seat:v.part==='ooh'?song.singers.filter(s=>s.part==='ooh').indexOf(v)%2:0,beat:BEATS[T().bar][song.beat]}}
 function render(job,first){const key=JSON.stringify(job);let p=cache.get(key);if(p){cache.delete(key);cache.set(key,p);return p}
-  p=new Promise((res,rej)=>{const j={job,res,rej,key};first?queue.unshift(j):queue.push(j)});p.once=job.once;cache.set(key,p);p.then(()=>p.fin=true,()=>cache.delete(key));while(cache.size>26)cache.delete(cache.keys().next().value);if(booted)pump();return p}
+  p=new Promise((res,rej)=>{const j={job,res,rej,key};first?queue.unshift(j):queue.push(j)});p.once=job.once;cache.set(key,p);p.then(r=>{p.fin=true;r.key=key},()=>cache.delete(key));while(cache.size>26)cache.delete(cache.keys().next().value);if(booted)pump();return p}
 
 /* sound */
 let ctx,bus,live=null,playing=false,building=0,T0=0;
@@ -64,13 +65,17 @@ function halt(){if(ctx)for(const id of[...voices.keys()])drop(id)}
 
 /* bring what is playing in line with the song: each singer joins as soon as its loop is rendered */
 let turn=0;const results=new Map();
+// is this singer's sound made from the words, voice and tune on the page now?
+const current=v=>results.get(v.id)?.key===JSON.stringify(jobOf(v));
+// take in whatever is typed in the box; false if somebody needs words and there are none
+function readWords(){const t=$('text').value.trim();if(!t&&song.singers.some(v=>!WORDLESS.test(v.part)&&!v.own.trim())){say('Type some words first.');return false}song.text=t;keep();return true}
 async function sync(restart){
   const me=++turn,talk=queue.filter(j=>j.job.once);queue.length=0;queue.push(...talk);for(const p of cache.values())if(!p.fin&&!p.once)p.stale=true;
   const list=song.singers.slice(),sig=sigOf();let left=list.length,bad='';keep();
   if(!left){halt();say('The stage is empty. Add a singer.');return}
   const fresh=restart||live?.sig!==sig;let first=true;
   for(const id of[...voices.keys()])if(!list.some(v=>v.id===id))drop(id);
-  list.forEach((v,i)=>{const job=jobOf(v,i),key=JSON.stringify(job);if(cache.get(key)?.stale&&!cache.get(key).fin&&!workers.some(k=>k.job?.key===key))cache.delete(key);
+  list.forEach((v,i)=>{const job=jobOf(v),key=JSON.stringify(job);if(cache.get(key)?.stale&&!cache.get(key).fin&&!workers.some(k=>k.job?.key===key))cache.delete(key);
     const p=render(job);p.then(r=>{p.fin=true;if(me!==turn)return;results.set(v.id,r);left--;
       if(fresh&&first){first=false;halt();live={sig,len:r.len,step:r.len/T().phrases.length};if(playing)T0=ctx.currentTime+.6;if(playing&&building)building=1}
       if(!fresh&&!live)live={sig,len:r.len,step:r.len/T().phrases.length};
@@ -79,8 +84,8 @@ async function sync(restart){
   const tell=()=>say(left>0?`${list.length-left} of ${list.length} singers ready.${playing?' The rest join as they learn it.':' Press Play.'}`:bad||(playing?'Everyone is singing.':'Everyone is ready. Press Play.'));
   if(booted)tell();
 }
-function start(build){audio();playing=true;building=build?1:0;$('play').textContent='Stop';halt();
-  const ready=song.singers.filter(v=>results.has(v.id));T0=ctx.currentTime+.6;if(live&&live.sig===sigOf())ready.forEach(v=>put(v,song.singers.indexOf(v),results.get(v.id)));sync(!ready.length);if(build)say('Building up: one more singer on every line.')}
+function start(build){if(!readWords())return;audio();playing=true;building=build?1:0;$('play').textContent='Stop';halt();
+  const ready=song.singers.filter(current);T0=ctx.currentTime+.6;if(live&&live.sig===sigOf())ready.forEach(v=>put(v,song.singers.indexOf(v),results.get(v.id)));sync(!ready.length);if(build)say('Building up: one more singer on every line.')}
 function stop(){playing=false;building=0;$('play').textContent='Play';halt();say('Stopped.')}
 $('play').onclick=()=>playing?stop():start();$('build').onclick=()=>start(true);
 
@@ -90,7 +95,7 @@ $('tune').innerHTML=Object.entries(TUNES).map(([k,t])=>`<option value="${k}">${t
 $('tune').onchange=e=>{forget();const was=T().words;if(e.target.value==='mine'){song.custom||=FIRST_TUNE();$('maker').open=true;grid()}song.tune=e.target.value;if(T().words&&$('text').value.trim()===was){song.text=T().words;$('text').value=song.text}else song.text=$('text').value;changed()};
 $('speed').onchange=e=>{song.speed=+e.target.value;changed()};
 const changed=()=>{sync(false);cards()};
-$('make').onclick=()=>{song.text=$('text').value.trim();if(!song.text){say('Type some words first.');return}audio();if(!playing){playing=true;$('play').textContent='Stop';T0=ctx.currentTime+.1;building=0;sync(true)}else sync(false)};
+$('make').onclick=()=>{if(!readWords())return;audio();if(!playing){playing=true;$('play').textContent='Stop';T0=ctx.currentTime+.1;building=0;sync(true)}else sync(false)};
 // back to the tune's own words, and once more to undo
 let mineWords=null;const forget=()=>{mineWords=null;$('original').textContent='Original words'};
 $('original').onclick=()=>{const back=mineWords;
@@ -115,8 +120,8 @@ function cards(){
   people();
   $('add').querySelectorAll('button').forEach(b=>b.disabled=song.singers.length>=MAX)}
 function marks(){$('cards').querySelectorAll('.card').forEach((c,i)=>{const v=song.singers[i];c.classList.toggle('off',!level(v));for(const k of['mute','solo']){const b=c.querySelector(`[data-b=${k}]`);b.classList.toggle('on',v[k]);b.setAttribute('aria-pressed',v[k])}})}
-$('cards').oninput=e=>{const v=song.singers[e.target.closest('.card')?.dataset.i];if(v&&e.target.dataset.k==='vol'){v.vol=+e.target.value;gains();keep()}};
-$('cards').onchange=e=>{const v=song.singers[e.target.closest('.card')?.dataset.i],k=e.target.dataset.k;if(!v||k==='vol'||!k)return;v[k]=e.target.value;if(k==='part'){if(beast(v))v.who=v.part;else if(!SINGERS[v.who])v.who=PARTS[v.part][1];cards()}sync(false)};
+$('cards').oninput=e=>{if(e.target.dataset.k==='own')forget();const v=song.singers[e.target.closest('.card')?.dataset.i];if(v&&e.target.dataset.k==='vol'){v.vol=+e.target.value;gains();keep()}};
+$('cards').onchange=e=>{const v=song.singers[e.target.closest('.card')?.dataset.i],k=e.target.dataset.k;if(!v||k==='vol'||!k)return;v[k]=e.target.value;if(k==='part'){if(beast(v))v.who=v.part;else if(!SINGERS[v.who])v.who=PARTS[v.part][1];cards()}else if(k==='who')people();sync(false)};
 $('cards').onclick=e=>{const b=e.target.dataset.b,i=e.target.closest('.card')?.dataset.i,v=song.singers[i];if(!b||!v)return;
   if(b==='x'){song.singers.splice(i,1);cards();sync(false);return}if(b==='beat'){song.beat=1-song.beat;sync(false);return}v[b]=!v[b];building=0;gains();marks();keep()};
 $('add').insertAdjacentHTML('beforeend',Object.entries(PARTS).map(([k,p])=>`<button data-p="${k}">${p[0]}</button>`).join(''));
@@ -203,10 +208,10 @@ const ask=n=>window.claude?.use?window.claude.use(n).catch(()=>null):Promise.res
 const linkSave={save:async({filename,data})=>{const a=document.createElement('a');a.href=URL.createObjectURL(data);a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}};
 ask('db').then(d=>{d||=localShelf();db=d;d.collection('songs').onSnapshot(s=>{shelf=s.docs.map(q=>({...q.data(),id:q.id})).sort((a,b)=>(b.at||0)-(a.at||0)).slice(0,60);books()},()=>{$('shelfnote').textContent='The shelf could not be loaded.'})});
 ask('downloads').then(dl=>{if(!dl){if(window.claude)return;dl=linkSave}$('wav').hidden=$('png').hidden=false;$('png').onclick=()=>cv.toBlob(async b=>{try{await dl.save({filename:'slopsing-painting.png',data:b})}catch{say('The painting was not saved.')}},'image/png');$('vid').hidden=!(window.MediaRecorder&&HTMLCanvasElement.prototype.captureStream&&kind());$('shape').hidden=$('vid').hidden;
-  $('wav').onclick=()=>busy('wav',async()=>{say('Mixing the song.');await lame();await dl.save({filename:'slopsing.mp3',data:mp3((await mixdown(2,false)))});say('Saved two rounds of the song.')});
+  $('wav').onclick=()=>busy('wav',async()=>{say('Mixing the song.');const mix=mixdown(2,false);await lame();await dl.save({filename:'slopsing.mp3',data:mp3(await mix)});say('Saved two rounds of the song.')});
   $('vid').onclick=()=>film?film.stop():busy('vid',async()=>{const b=await record();if(!b){say('Recording cancelled.');return}await dl.save({filename:'slopsing.'+(b.type.includes('mp4')?'mp4':'webm'),data:b});say('Your video is saved.')})});
-const allReady=()=>live&&live.sig===sigOf()&&song.singers.length>0&&song.singers.every(v=>results.has(v.id)||level(v)===0);
-async function busy(id,f){if(!allReady()){say('Wait for every singer to be ready first.');return}$('wav').disabled=true;try{audio();await f()}catch(e){say(e?.code==='declined'?'Nothing was saved.':'That could not be saved here.');console.error(e)}$('wav').disabled=false}
+const allReady=()=>live&&live.sig===sigOf()&&song.singers.length>0&&song.singers.every(v=>level(v)===0||current(v));
+async function busy(id,f){const was=song.text;if(!readWords())return;if(song.text!==was)sync(false);if(!allReady()){say('The singers are still learning this version. Try again when everyone is ready.');return}$('wav').disabled=true;try{audio();await f()}catch(e){say(e?.code==='declined'?'Nothing was saved.':'That could not be saved here.');console.error(e)}$('wav').disabled=false}
 // the whole song as one piece of audio: a short lead-in, the rounds, then the echo dying away
 const LEAD=.7;
 async function mixdown(rounds,enter){
@@ -233,7 +238,7 @@ async function record(){
 }
 
 /* share */
-$('share').onclick=async()=>{song.text=$('text').value.trim()||song.text;keep();const url=location.href.split('#')[0]+'#song='+toLink(pack());
+$('share').onclick=async()=>{song.text=$('text').value.trim()||song.text;keep();const url=(location.protocol==='file:'?SITE:location.href.split('#')[0])+'#song='+toLink(pack());
   try{await navigator.clipboard.writeText(url);$('linkrow').hidden=true;say('Link copied. Anyone who opens it gets this song and can change their copy.')}catch{$('linkrow').hidden=false;$('link').value=url;$('link').select();say('Copy the link below to share this song.')}};
 addEventListener('hashchange',()=>{const c=fromLink();if(!c)return;if(playing)stop();song=c;results.clear();form();cards();tuneKeys();sync(true)});
 
@@ -249,7 +254,7 @@ function grid(){const c=song.custom||FIRST_TUNE();
   $('grid').innerHTML=c.lines.map((l,n)=>`<p>Line ${n+1}</p><div class="scroll"><div class="steps" role="group" aria-label="Line ${n+1}">${GRID.notes.map((m,r)=>`<b>${GRID.names[r]}</b>`+l.map((q,s)=>`<button data-n="${n}" data-s="${s}" data-m="${m}" class="${q===m?'on':''}${s%8<4?' alt':''}" aria-pressed="${q===m}" aria-label="${GRID.names[r]}${m>71?' high':''}, step ${s+1}"></button>`).join('')).join('')}</div></div>`).join('');
   $('moreline').disabled=c.lines.length>=GRID.lines;$('lessline').disabled=c.lines.length<2}
 let soon=0;
-function setTune(lines,wait=0){song.custom={lines};song.tune='mine';$('tune').value='mine';grid();keep();clearTimeout(soon);soon=setTimeout(()=>sync(false),wait)}
+function setTune(lines,wait=0){if(song.tune!=='mine')forget();song.custom={lines};song.tune='mine';$('tune').value='mine';grid();keep();clearTimeout(soon);soon=setTimeout(()=>sync(false),wait)}
 const linesNow=()=>(song.custom||FIRST_TUNE()).lines.map(l=>l.slice());
 function blip(m){audio();const o=ctx.createOscillator(),g=ctx.createGain(),t=ctx.currentTime;o.type='triangle';o.frequency.value=440*2**((m-69)/12);g.gain.setValueAtTime(.25,t);g.gain.exponentialRampToValueAtTime(.001,t+.35);o.connect(g).connect(ctx.destination);o.start(t);o.stop(t+.36)}
 $('grid').onclick=e=>{const{n,s,m}=e.target.dataset;if(m===undefined)return;const l=linesNow(),on=l[n][s]!==+m;l[n][s]=on?+m:0;if(on)blip(+m);setTune(l,700);$('grid').querySelector(`[data-n="${n}"][data-s="${s}"][data-m="${m}"]`).focus({preventScroll:true})};
