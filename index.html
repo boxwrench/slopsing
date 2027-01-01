@@ -40,7 +40,7 @@ h1,h2{line-height:1.05;margin:0;font-weight:400;font-family:Caprasimo,Georgia,se
 <section id="deck" class="pad"><div class="w">
 <div id="examples" role="group" aria-labelledby="exlabel"><b id="exlabel">Hear what they can do</b><div id="try" class="row"></div><p id="about" aria-live="polite"></p><p id="turn"><span>Your turn:</span><button data-open="hum">Hum a tune</button><button data-open="live">Play one live</button></p></div>
 <div id="controls">
-<div><label for="text">What should they sing?</label><textarea id="text" maxlength="260" spellcheck="false"></textarea><button id="original" style="margin-top:8px">Original words</button></div>
+<div><label for="text">What should they sing?</label><textarea id="text" maxlength="400" spellcheck="false"></textarea><button id="original" style="margin-top:8px">Original words</button></div>
 <div><div class="two"><div><label for="tune">Tune</label><select id="tune"></select></div><div><label for="speed">Speed</label><select id="speed"><option value="0.82">Slow</option><option value="1">Normal</option><option value="1.2">Fast</option></select></div></div>
 <div class="row"><button id="make">Sing these words</button><button id="play">Play</button><button id="mix">Surprise me</button><button id="talk">Just say it</button><button id="share">Copy link to this song</button></div>
 <div id="linkrow" hidden><label for="link">Link to this song</label><input id="link" readonly></div>
@@ -57,7 +57,7 @@ input[type=range]{appearance:none;-webkit-appearance:none;padding:0;height:36px;
 input::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;border-radius:50%;background:var(--coral)}input::-moz-range-thumb{width:26px;height:26px;border:0;border-radius:50%;background:var(--coral)}
 summary{cursor:pointer;font-weight:700;min-height:44px;display:list-item;padding:10px 0}#linkrow{margin-top:10px}
 .big{border-top:2px solid #e9a392}.big summary{font-size:19px}.big[open]{padding-bottom:20px}.big p{margin:0 0 12px;max-width:70ch}#grid p{font-weight:700;margin:16px 0 6px}
-.scroll{overflow-x:auto;padding:3px}.steps{display:grid;grid-template-columns:22px repeat(16,minmax(28px,1fr));gap:3px;min-width:540px}.steps b{font-size:14px;align-self:center}
+.scroll{overflow-x:auto;padding:3px}.steps{display:grid;grid-template-columns:22px repeat(16,minmax(28px,1fr));gap:3px;min-width:540px}.steps b{font-size:14px;align-self:center}.steps.fine{grid-template-columns:22px repeat(32,minmax(24px,1fr));min-width:900px}
 .steps{background:linear-gradient(#c9a0e0,#ffbec4 28%,#ffd096 46%,#5c78ce 54%,#24307a);border-radius:16px;padding:8px}.steps b{color:var(--ink);background:#fff3d0;border-radius:8px;text-align:center}
 .steps button{min-height:28px;padding:0;border-radius:50%/60%;background:#ffffff2e}.steps button.alt{background:#ffffff52}.steps button:hover{background:#ffffffa0}
 .steps button.on{background:radial-gradient(ellipse at 35% 30%,#fff6c9 0 18%,transparent 20%),linear-gradient(100deg,#ffe26a,#ff7f5c 60%,#f4789f);box-shadow:0 0 0 2px var(--ink);border-radius:60% 40% 55% 45%/50% 62% 38% 50%;transform:rotate(-9deg)}.steps button.on:nth-child(3n){transform:rotate(7deg) scale(1.06,.94)}

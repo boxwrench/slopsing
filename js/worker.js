@@ -15,12 +15,13 @@ function choirWorker(){
   }
   const hz=m=>440*2**((m-69)/12);
   /* words onto a phrase's notes: after src/song/fit.ts in CHIMERA */
-  function fitLine(line,phrase){
+  // most is how many notes one syllable may carry before the tune is thinned out
+  function fitLine(line,phrase,most=2){
     const n=line.length,notes=[];if(!n)return[];
     // rests travel with the notes: pre is silence before one, post is silence after the last
     let quiet=0;for(const[midi,beats]of phrase)if(midi){notes.push({midi,beats,pre:quiet,post:0});quiet=0}else quiet+=beats;notes.at(-1).post=quiet;
     while(notes.length<n){let k=0;notes.forEach((q,i)=>{if(q.beats>notes[k].beats)k=i});const q=notes[k];notes.splice(k,1,{...q,beats:q.beats/2,post:0},{...q,beats:q.beats/2,pre:0})}
-    while(notes.length>2*n){let k=0;for(let i=1;i<Math.max(1,notes.length-2);i++)if(notes[i].beats+notes[i+1].beats<notes[k].beats+notes[k+1].beats)k=i;const a=notes[k],z=notes[k+1];notes.splice(k,2,{midi:a.midi,beats:a.beats+z.pre+z.beats,pre:a.pre,post:z.post})}
+    while(notes.length>most*n){let k=0;for(let i=1;i<Math.max(1,notes.length-2);i++)if(notes[i].beats+notes[i+1].beats<notes[k].beats+notes[k+1].beats)k=i;const a=notes[k],z=notes[k+1];notes.splice(k,2,{midi:a.midi,beats:a.beats+z.pre+z.beats,pre:a.pre,post:z.post})}
     const m=notes.length,at=j=>n-1-Math.floor((m-1-j)*n/m);
     return notes.map((q,j)=>{const s=line[at(j)],held=j>0&&at(j-1)===at(j)&&!q.pre;
       const syl=held?{text:'~',onset:[],nucleus:s.nucleus,coda:[],melisma:true,wordEnd:s.wordEnd,phraseEnd:false,...(s.offglideShare!==undefined?{offglideShare:s.offglideShare}:{})}:{...s,phraseEnd:false};
@@ -48,7 +49,7 @@ function choirWorker(){
     if(j.part==='bom'){const s=syl('bom'),d=syl('doo'),out=[];for(let b=0;b<L;b++){const c=chordAt(ch,b),k=((b-pick)%bar+bar)%bar,root=near([c[0],'M'],43,38,50)&&(36+(c[0]%12));out.push({midi:k===0?root:k===2?root+7:bar===3?root+(k===1?7:4):root,beats:1,syl:{...(k===0?s:d),phraseEnd:k===bar-1||b===L-1}})}return out}
     const sung=P.filter(p=>p.some(n=>n[0])),lines=linesOf(j.text,sung);if(!lines.length)return[];
     if(lines.some(l=>!l.length))throw Error('Not enough words for this tune.');
-    const lead=[];let quiet=0,at=0;for(const p of P){if(!sung.includes(p)){quiet+=p.reduce((a,n)=>a+n[1],0);continue}const l=fitLine(lines[at++],p);l[0].pre+=quiet;quiet=0;lead.push(...l)}lead.at(-1).post+=quiet;
+    const lead=[];let quiet=0,at=0;for(const p of P){if(!sung.includes(p)){quiet+=p.reduce((a,n)=>a+n[1],0);continue}const l=fitLine(lines[at++],p,j.tune.home?4:2);l[0].pre+=quiet;quiet=0;lead.push(...l)}lead.at(-1).post+=quiet;
     let b=j.part==='echo'?2:0;
     return lead.map(n=>{b+=n.pre;const c=chordAt(ch,b+.01),m=n.midi;b+=n.beats+n.post;
       const midi=j.part==='high'?near(c,m+4,m+3,m+10):j.part==='low'?near(c,m-4,m-10,m-3):j.part==='bass'?36+c[0]%12:j.part==='echo'?near(c,m,m-3,m+3):m;return{...n,midi}});

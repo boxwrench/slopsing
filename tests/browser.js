@@ -98,6 +98,8 @@ const flows={
     await p.ev(`$('share').click()`);await wait(200);const link=await p.ev('return window.copied');
     await p.ev(`$('try').querySelector('[data-x=back]').click()`);check(await p.ev(`return $('tune').value`)===mine,'Back to my song undoes it');
     check(await p.go(link)&&await grid()===TUNE.join(),'a hummed tune survives a link, breath and all');
+    const sharp='#song='+Buffer.from(JSON.stringify({tune:'mine',text:'la la la',singers:[{part:'lead',who:'ada'}],custom:{up:3,lines:[[60,0,0,66,0,0,67,...Array(25).fill(0)]]}})).toString('base64url');
+    check(await p.go(url+sharp)&&await p.ev(`return $('grid').querySelectorAll('[data-m="66"]').length===32&&$('grid').querySelector('.on[data-s="3"]').getAttribute('aria-label')==='F sharp, step 4'`),'a tune with sharps and quarter beats shows on the grid');
     // the live keys, played in time
     await p.ev(`$('turn').querySelector('[data-open=live]').click()`);for(let i=0;i<150&&!/^Ready/.test(await p.ev(`return $('keynote').textContent`));i++)await wait(100);
     await p.ev(`document.activeElement.blur();$('speed').value='1';$('livego').click();const K={0:'a',2:'d',4:'g',6:'g',8:'a'};let was=-1,down;const go=setInterval(()=>{const t=+$('trace').dataset.t,s=Math.floor(t/(30/104));if(!(t>=0))return;if(s!==was){was=s;if(down&&(K[s]||s===10)){dispatchEvent(new KeyboardEvent('keyup',{key:down}));down=null}if(K[s]){down=K[s];dispatchEvent(new KeyboardEvent('keydown',{key:down}))}}if(s>=12){clearInterval(go);$('livego').click()}},4)`);

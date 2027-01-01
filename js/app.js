@@ -21,7 +21,7 @@ function clean(s){
     q.mute=!!v.mute;
     return q;
   });
-  return{tune:t(s.tune),custom,talk:{mood:Object.hasOwn(MOODS,s.talk?.mood)?s.talk.mood:'plain',pitch:near1(s.talk?.pitch),pace:near1(s.talk?.pace)},speed:[.82,1,1.2].includes(+s.speed)?+s.speed:1,text:String(s.text||'').slice(0,260),singers:list};
+  return{tune:t(s.tune),custom,talk:{mood:Object.hasOwn(MOODS,s.talk?.mood)?s.talk.mood:'plain',pitch:near1(s.talk?.pitch),pace:near1(s.talk?.pace)},speed:[.82,1,1.2].includes(+s.speed)?+s.speed:1,text:String(s.text||'').slice(0,400),singers:list};
 }
 // a shared song travels inside the link itself, after #song=
 const toLink=o=>btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(o)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
@@ -359,14 +359,15 @@ for(const k of['mood','pitch','pace'])$(k).onchange=e=>{song.talk={...song.talk,
 $(`mood`).innerHTML=Object.entries(MOODS).map(([k,m])=>`<option value="${k}">${m.name}</option>`).join('');
 
 /* tune maker */
-function grid(){const c=song.custom||FIRST_TUNE();
-  $('grid').innerHTML=c.lines.map((l,n)=>`<p>Line ${n+1}</p><div class="scroll"><div class="steps" role="group" aria-label="Line ${n+1}">${[...GRID.notes,-1].map((m,r)=>`<b>${GRID.names[r]||'–'}</b>`+l.map((q,s)=>`<button data-n="${n}" data-s="${s}" data-m="${m}" class="${q===m?'on':''}${s%8<4?' alt':''}" aria-pressed="${q===m}" aria-label="${m<0?'Silence':GRID.names[r]}${m>71?' high':''}, step ${s+1}"></button>`).join('')).join('')}</div></div>`).join('');
+const SEMI=['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'],called=m=>m<0?'Silence':SEMI[m%12].replace('♯',' sharp')+(m>71?' high':m<60?' low':'');
+function grid(){const c=song.custom||FIRST_TUNE(),rows=[...new Set([...GRID.notes,...c.lines.flat().filter(m=>m>0)])].sort((a,b)=>b-a);
+  $('grid').innerHTML=c.lines.map((l,n)=>`<p>Line ${n+1}</p><div class="scroll"><div class="steps${l.length>GRID.steps?' fine':''}" role="group" aria-label="Line ${n+1}">${[...rows,-1].map(m=>`<b>${m<0?'–':SEMI[m%12]}</b>`+l.map((q,s)=>`<button data-n="${n}" data-s="${s}" data-m="${m}" class="${q===m?'on':''}${s%(l.length/2)<l.length/4?' alt':''}" aria-pressed="${q===m}" aria-label="${called(m)}, step ${s+1}"></button>`).join('')).join('')}</div></div>`).join('');
   $('moreline').disabled=c.lines.length>=GRID.lines;$('lessline').disabled=c.lines.length<2}
 let soon=0;
-function setTune(lines,wait=0){if(song.tune!=='mine')forget();song.custom={lines};song.tune='mine';$('tune').value='mine';grid();keep();clearTimeout(soon);soon=setTimeout(()=>sync(false),wait)}
+function setTune(lines,wait=0){if(song.tune!=='mine')forget();song.custom={...song.custom,lines};song.tune='mine';$('tune').value='mine';grid();keep();clearTimeout(soon);soon=setTimeout(()=>sync(false),wait)}
 const linesNow=()=>(song.custom||FIRST_TUNE()).lines.map(l=>l.slice());
 function blip(m){audio();const o=ctx.createOscillator(),g=ctx.createGain(),t=ctx.currentTime;o.type='triangle';o.frequency.value=440*2**((m-69)/12);g.gain.setValueAtTime(.25,t);g.gain.exponentialRampToValueAtTime(.001,t+.35);o.connect(g).connect(ctx.destination);o.start(t);o.stop(t+.36)}
-$('grid').onclick=e=>{const{n,s,m}=e.target.dataset;if(m===undefined)return;const l=linesNow(),on=l[n][s]!==+m;l[n][s]=on?+m:0;if(on&&m>0)blip(+m);setTune(l,700);$('grid').querySelector(`[data-n="${n}"][data-s="${s}"][data-m="${m}"]`).focus({preventScroll:true})};
+$('grid').onclick=e=>{const{n,s,m}=e.target.dataset;if(m===undefined)return;const l=linesNow(),on=l[n][s]!==+m;l[n][s]=on?+m:0;if(on&&m>0)blip(+m+(song.custom?.up||0));setTune(l,700);$('grid').querySelector(`[data-n="${n}"][data-s="${s}"][data-m="${m}"]`)?.focus({preventScroll:true})};
 $('moreline').onclick=()=>{const l=linesNow();l.push(l[l.length-1].slice());setTune(l)};
 $('lessline').onclick=()=>setTune(linesNow().slice(0,-1));
 // a wandering tune on the five notes that never clash, coming home to C
@@ -406,7 +407,7 @@ function listen({button,lines,read,lag=0,close=()=>{},go}){
   const end=keep=>{clearInterval(take.timer);take=null;for(const o of clicks)try{o.stop()}catch{}close();button.textContent=was;delete c.dataset.t;
     if(!keep){$('take').hidden=true;return}const got=Hum.lines(frames,bpm,lines);
     if(!got){note.textContent='No tune came through. Check the microphone is on, get a little closer, and try again.';return}
-    adopt(got);const n=got.flat().filter(q=>q>0).length;note.innerHTML=`<span>Caught ${n} ${n===1?'note':'notes'}. The choir is learning it.</span><button data-to="maker">Fix the notes</button><button data-to="stage">Watch them sing</button>`};
+    adopt(got);const n=got.lines.flat().filter(q=>q>0).length;note.innerHTML=`<span>Caught ${n} ${n===1?'note':'notes'}. The choir is learning it.</span><button data-to="maker">Fix the notes</button><button data-to="stage">Watch them sing</button>`};
   take={end,timer:setInterval(()=>{const t=ctx.currentTime-start;c.dataset.t=t;
     const words=t<0?(t<-4*beat?'Get ready.':String(Math.ceil(-t/beat))):`${go} Line ${Math.min(lines,Math.floor(t/beat/8)+1)} of ${lines}.`;if(note.textContent!==words)note.textContent=words;
     if(t>-.15){const r=read();frames.push({...r,t:t-lag});
@@ -414,10 +415,10 @@ function listen({button,lines,read,lag=0,close=()=>{},go}){
     if(t>lines*8*beat+.25)end(true)},20),begun:()=>ctx.currentTime>start};
 }
 // one step back: what was there before stays behind "Back to my song"
-function adopt(lines){
+function adopt({lines,up}){
   const was=T().words,typed=$('text').value.trim();song.text=typed;kept||=pack();
   if(!typed||typed===was||/^(la\s*)+$/.test(typed))song.text=lines.map(l=>'la '.repeat(l.filter(q=>q>0).length).trim()).filter(Boolean).join('\n');
-  song.custom={lines};song.tune='mine';shown='';perform(clean(pack()));tries()}
+  song.custom={lines,up};song.tune='mine';shown='';perform(clean(pack()));tries()}
 $('takenote').onclick=e=>{const to=e.target.dataset.to;if(to==='maker')reveal('maker');else if(to)scrollTo({top:0,behavior:calm?'auto':'smooth'})};
 const setSpeed=v=>{song.speed=v;$('speed').value=$('humspeed').value=String(v)};
 $('humgo').onclick=async()=>{

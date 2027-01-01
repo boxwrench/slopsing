@@ -31,7 +31,7 @@ Thank you, Jameson, for building it and for sharing it under the MIT licence. If
 - **Hear what they can do:** press an example for a choir, a beatbox trio, a grumpy talker or a cat. Each one says what it shows off and takes you to the tool behind it.
 - **Sing:** type words, pick a tune, press Sing these words. Original words brings back the tune's own lyrics.
 - **Watch the sky:** the music grows a painting. Every note plants a form that spreads while it is held: roses for Ada Ada, sunflowers for Sunflower Tot, rivers for Handy Theo, and so on. High notes sit high, bass grows in the water, and the tune writes itself across the picture. Notes in a phrase are joined by stems, voices in harmony hang garlands between them, and clashing ones shatter. Every combination grows its own picture, and each time round adds to it.
-- **Hum a tune:** wait for four clicks, hum along, and the choir sings it back. Your notes land on the grid, where you can fix any it misheard. You can record the live keys the same way. Nothing you hum leaves your device.
+- **Hum a tune:** wait for four clicks, hum along, and the choir sings it back. It keeps your key, your sharps and your timing. Your notes land on the grid, where you can fix any it misheard. You can record the live keys the same way. Nothing you hum leaves your device.
 - **Talk:** press Just say it. Open Advanced to choose who talks, their mood, pitch and pace.
 - **Share:** copy a link that holds the whole song. Whoever opens it can play it and change their own copy.
 - **Advanced:** change the singers, build up the choir one voice at a time, write a tune on a grid or play a creature live like a piano.
