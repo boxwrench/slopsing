@@ -22,7 +22,7 @@ h1,h2{line-height:1.05;margin:0;font-weight:400;font-family:Caprasimo,Georgia,se
 #stage{display:block;width:100%;height:clamp(420px,66vh,700px);cursor:pointer;touch-action:manipulation}
 #bar{height:8px;background:#3d3590}#bar i{display:block;height:100%;background:var(--sun);transform-origin:left;transform:scaleX(0)}
 #deck{background:var(--ink);color:#fff}#deck .w{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:16px 28px}
-#deck label{display:block;font-weight:700;margin-bottom:6px}#text{height:132px;resize:vertical;display:block}
+#try{grid-column:1/-1}#try button.on{background:var(--sun)}#deck label{display:block;font-weight:700;margin-bottom:6px}#text{height:132px;resize:vertical;display:block}
 #play{background:var(--sun);font-weight:700;padding-inline:22px}#play:hover{background:#fff2a8}#make{background:var(--coral);font-weight:700}#make:hover{background:#ff8b74}
 #deck :focus-visible{outline-color:var(--sun)}#deck select{width:100%}.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:12px}
 #status{margin:0;min-height:24px;grid-column:1/-1}
@@ -33,6 +33,7 @@ h1,h2{line-height:1.05;margin:0;font-weight:400;font-family:Caprasimo,Georgia,se
 <canvas id="stage" role="img" aria-label="The choir on stage, mouths moving with the sound. Each singer's Hush button is under Build more, Change the singers."></canvas></div>
 <div id="bar"><i></i></div>
 <section id="deck" class="pad"><div class="w">
+<div id="try" class="row" role="group" aria-label="Example songs"><b>Try one</b></div>
 <div><label for="text">What should they sing?</label><textarea id="text" maxlength="260" spellcheck="false"></textarea><button id="original" style="margin-top:8px">Original words</button></div>
 <div><div class="two"><div><label for="tune">Tune</label><select id="tune"></select></div><div><label for="speed">Speed</label><select id="speed"><option value="0.82">Slow</option><option value="1">Normal</option><option value="1.2">Fast</option></select></div></div>
 <div class="row"><button id="make">Sing these words</button><button id="play">Play</button><button id="build">Build up</button><button id="talk">Just say it</button><button id="mix">Surprise me</button><button id="share">Copy link to this song</button></div>

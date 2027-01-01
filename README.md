@@ -28,6 +28,7 @@ Thank you, Jameson, for building it and for sharing it under the MIT licence. If
 
 ## What you can do
 
+- **Try one:** press an example to hear the choir, the beatbox, a grumpy talker or a cat straight away.
 - **Sing:** type words, pick a tune, press Sing these words. Original words brings back the tune's own lyrics.
 - **Talk:** press Just say it. Choose who talks, their mood, pitch and pace.
 - **Share:** copy a link that holds the whole song. Whoever opens it can play it and change their own copy.
@@ -58,6 +59,8 @@ If you host your own copy, change `SITE` near the bottom of index.html to your a
 
 Almost everything you would want to add is a line or two in [js/data.js](js/data.js).
 
+**An example song:** make a song on the page, press Copy link to this song, then add `{name: 'Its name', link: 'the link you copied'}` to `EXAMPLES`. Good ones are welcome as pull requests.
+
 **A tune:** add an entry to `TUNES`. This is a complete one:
 
     hill: {name: 'Up the Hill', bpm: 100, bar: 4, pickup: 0,
@@ -77,7 +80,7 @@ Then check your work with [Node.js](https://nodejs.org):
     node tests/check.js
     node tests/browser.js
 
-The first checks that the beats add up and every singer has a painting, then sings every tune through the real engine. The second clicks through the page in Chrome or Chromium.
+The first checks that the beats add up and every singer has a painting, then sings every tune through the real engine. The second clicks through the page in Chrome or Chromium. GitHub runs both on every push and pull request.
 
 ## What is where
 

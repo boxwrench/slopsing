@@ -3,7 +3,7 @@ const fs=require('fs'),path=require('path'),vm=require('vm'),os=require('os');
 const {Worker,isMainThread,parentPort,workerData}=require('worker_threads');
 const root=path.join(__dirname,'..'),read=f=>fs.readFileSync(path.join(root,f),'utf8');
 const box=vm.createContext({console,TextEncoder,TextDecoder,WebAssembly});
-vm.runInContext(read('js/data.js')+read('js/worker.js')+';globalThis.all={TUNES,SINGERS,PARTS,BEATS,MOODS,GRID,FIRST_TUNE,cleanTune,buildTune,choirWorker}',box);
+vm.runInContext(read('js/data.js')+read('js/worker.js')+';globalThis.all={TUNES,SINGERS,PARTS,BEATS,MOODS,GRID,EXAMPLES,FIRST_TUNE,cleanTune,buildTune,choirWorker}',box);
 const A=box.all,sum=(a,f)=>a.reduce((t,x)=>t+f(x),0);
 
 if(isMainThread){
@@ -23,6 +23,14 @@ if(isMainThread){
   for(const[k,v]of Object.entries(A.SINGERS)){
     for(const[m,{name,pitch,pace,...o}]of Object.entries(A.MOODS))jobs.push([`${k} says it, ${m}`,{part:'say',once:1,bpm:100,text:'hello there my friend',pace,voice:{...v,...o,say:v.say*pitch}}]);
     for(const text of['la','ah','ooh','doo','wow'])for(const i of[0,12])jobs.push([`${k} live, ${text} ${i}`,{part:'note',once:1,bpm:80,text,midi:60+i+12*Math.round((v.mid-66)/12),voice:v}])}
+  for(const x of A.EXAMPLES){
+    let s;try{s=x.link?JSON.parse(Buffer.from(x.link.split('#song=')[1],'base64url')):x.song}catch{}
+    const t=s&&(s.tune==='mine'?A.cleanTune(s.custom)&&A.buildTune(s.custom):A.TUNES[s.tune]);
+    if(!t||!s.singers?.length){bad.push(`example "${x.name}": the song could not be read`);continue}
+    want(s.text.length<=260,`example "${x.name}": more than 260 letters`);want([undefined,.82,1,1.2].includes(s.speed),`example "${x.name}": speed must be 0.82, 1 or 1.2`);want(!s.talk?.mood||A.MOODS[s.talk.mood],`example "${x.name}": no such mood`);
+    for(const v of s.singers){const wild=/^(cat|elephant)$/.test(v.part);if(!A.PARTS[v.part]||!wild&&!A.SINGERS[v.who]){bad.push(`example "${x.name}": unknown part or singer ${v.part} ${v.who}`);continue}
+      want((v.own||'').length<=160,`example "${x.name}": a singer has more than 160 letters`);
+      jobs.push([`example "${x.name}", ${v.part}`,{part:v.part,tune:t,bpm:Math.round(t.bpm*(s.speed||1)),text:v.own||s.text,voice:wild?{}:A.SINGERS[v.who],beat:A.BEATS[t.bar][s.beat||0],seat:0}])}}
   const total=jobs.length,n=Math.max(1,Math.min(6,os.cpus().length>>1));let open=n;
   const wasm=new WebAssembly.Module(fs.readFileSync(path.join(root,'chimera.wasm')));
   for(let i=0;i<n;i++){const w=new Worker(__filename,{workerData:wasm}),next=()=>{const j=jobs.shift();j?w.postMessage(j):w.terminate()};

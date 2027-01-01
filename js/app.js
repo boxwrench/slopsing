@@ -14,7 +14,8 @@ function clean(s){
 }
 // a shared song travels inside the link itself, after #song=
 const toLink=o=>btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(o)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
-const fromLink=()=>{const m=location.hash.match(/^#song=([\w-]+)/);if(!m)return null;history.replaceState(null,'',location.pathname+location.search);try{return clean(JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(m[1].replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))))}catch{return null}};
+const readLink=l=>{const m=l.match(/#song=([\w-]+)/);if(!m)return null;try{return clean(JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(m[1].replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))))}catch{return null}};
+const fromLink=()=>{const c=readLink(location.hash);if(location.hash.startsWith('#song='))history.replaceState(null,'',location.pathname+location.search);return c};
 let song=fromLink();if(!song)try{song=clean(JSON.parse(localStorage.getItem('creature-choir')))}catch{}song||=starter();
 const keep=()=>{try{localStorage.setItem('creature-choir',JSON.stringify(song))}catch{}};
 const built=new WeakMap(),T=()=>{if(song.tune!=='mine')return TUNES[song.tune];let t=built.get(song.custom);if(!t)built.set(song.custom,t=buildTune(song.custom));return t};
@@ -196,7 +197,7 @@ cv.onclick=e=>{const r=cv.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY
 let db=null,shelf=[];
 const pack=()=>({tune:song.tune,custom:song.custom,talk:song.talk,speed:song.speed,text:song.text,beat:song.beat,singers:song.singers.map(({part,who,own,vol,mute})=>({part,who,own,vol,mute}))});
 function books(){const u=$('songs');u.replaceChildren(...shelf.map(s=>{const li=document.createElement('li'),d=document.createElement('div'),sm=document.createElement('small'),o=document.createElement('button'),x=document.createElement('button');d.textContent=String(s.title||'Untitled').slice(0,50);sm.textContent=`${s.by?'by '+String(s.by).slice(0,30)+', ':''}${Object.hasOwn(TUNES,s.song?.tune)?TUNES[s.song.tune].name:s.song?.tune==='mine'?'own tune':'song'}`;d.append(sm);o.textContent='Open';x.textContent='Delete';
-  o.onclick=()=>{const c=clean(s.song);if(!c){say('That song could not be opened.');return}song=c;results.clear();form();cards();tuneKeys();audio();playing=true;building=0;$('play').textContent='Stop';T0=ctx.currentTime+.1;sync(true);scrollTo({top:0,behavior:calm?'auto':'smooth'})};
+  o.onclick=()=>{const c=clean(s.song);if(!c){say('That song could not be opened.');return}perform(c);scrollTo({top:0,behavior:calm?'auto':'smooth'})};
   x.onclick=async()=>{if(x.textContent==='Delete'){x.textContent='Sure?';setTimeout(()=>x.textContent='Delete',3000);return}try{await db.doc('songs/'+s.id).delete()}catch{$('shelfnote').textContent='You can play songs here, but only people with edit rights on this page can delete them.'}};li.append(d,o,x);return li}))}
 $('save').onclick=async()=>{if(!db){$('shelfnote').textContent='The shelf is still opening. Try again in a moment.';return}
   const title=$('title').value.trim()||'Untitled',by=$('by').value.trim();song.text=$('text').value.trim()||song.text;$('save').disabled=true;try{await db.doc('songs/'+Date.now().toString(36)+Math.random().toString(36).slice(2,7)).set({title,by,song:pack(),at:Date.now()});$('title').value='';$('shelfnote').textContent=`Saved "${title}".`;try{localStorage.setItem('choir-by',by)}catch{}}catch{$('shelfnote').textContent='That did not save. Ask the owner of this page to give you Contributor access.'}$('save').disabled=false};
@@ -236,6 +237,19 @@ async function record(){
   const tick=setInterval(()=>{const t=ctx.currentTime-at;film.t=t-LEAD;say(`Recording. ${Math.max(0,Math.ceil(mix.duration-t))} seconds left. Keep this tab in front.`)},15);
   await new Promise(r=>s.onended=r);clearInterval(tick);m.stop();await done;film=null;$('vid').textContent='Record video';$('play').disabled=$('build').disabled=false;return cancelled?null:new Blob(parts,{type:m.mimeType});
 }
+
+// swap in a whole song and sing it
+function perform(c){song=c;results.clear();form();cards();audio();playing=true;building=0;$('play').textContent='Stop';T0=ctx.currentTime+.1;sync(true)}
+
+/* example songs; the song that was there before can be brought back */
+let kept=null,shown='';
+const shows=EXAMPLES.map(x=>({name:x.name,song:x.link?readLink(x.link):clean({...x.song,singers:x.song.singers.map(v=>({vol:1,...v}))})})).filter(x=>x.song);
+const tries=()=>$('try').innerHTML='<b>Try one</b>'+shows.map((x,i)=>`<button data-x="${i}">${esc(x.name)}</button>`).join('')+(kept?'<button data-x="back" class="on">Back to my song</button>':'');
+$('try').onclick=e=>{const x=e.target.dataset.x;if(x===undefined)return;
+  if(x==='back'){const c=clean(kept);kept=null;shown='';tries();perform(c);return}
+  song.text=$('text').value.trim();if(JSON.stringify(pack())!==shown)kept=pack();
+  perform(clean(shows[x].song));shown=JSON.stringify(pack());tries();$('try').querySelector(`[data-x="${x}"]`).focus({preventScroll:true})};
+tries();
 
 /* share */
 $('share').onclick=async()=>{song.text=$('text').value.trim()||song.text;keep();const url=(location.protocol==='file:'?SITE:location.href.split('#')[0])+'#song='+toLink(pack());

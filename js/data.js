@@ -45,3 +45,13 @@ function buildTune(c){
     return notes});
   return{name:'My own tune',bpm:104,bar:4,pickup:0,words:'',phrases,chords};
 }
+// One-click songs. To add one, make a song on the page, press "Copy link to this song", and add
+// {name:'Its name',link:'the link you copied'}. Or write it out by hand like these.
+const EXAMPLES=[
+  {name:'The full choir',song:{tune:'joyful',text:TUNES.joyful.words,singers:[{part:'lead',who:'ada'},{part:'high',who:'pip'},{part:'low',who:'theo'},{part:'bass',who:'ogre'},{part:'ooh',who:'tot'}]}},
+  {name:'Cat trouble',song:{tune:'playful',speed:1.2,text:TUNES.playful.words,singers:[{part:'lead',who:'pip'},{part:'cat'},{part:'low',who:'bruno'},{part:'bom',who:'ogre'},{part:'beat',who:'theo'}]}},
+  {name:'Beatbox stomp',song:{tune:'stomp',beat:1,text:TUNES.stomp.words,singers:[{part:'beat',who:'bruno',vol:1.2},{part:'bom',who:'ogre'},{part:'lead',who:'theo'},{part:'echo',who:'squeak'}]}},
+  {name:'Unwanted party',song:{tune:'birthday',text:TUNES.birthday.words,singers:[{part:'elephant'},{part:'lead',who:'ada',vol:.7},{part:'low',who:'theo',vol:.7},{part:'say',who:'ogre',vol:1.3,own:'I said no party\nwho are these people\nplease stop singing\nis there cake'}],talk:{mood:'grumpy'}}},
+  {name:'Sad about the fridge',song:{tune:'somber',speed:.82,text:TUNES.somber.words,singers:[{part:'lead',who:'ogre'},{part:'ooh',who:'pip'},{part:'high',who:'ada',vol:.7}],talk:{mood:'sleepy'}}},
+  {name:'Pond lullaby',song:{tune:'mine',speed:.82,text:'Go to sleep you muddy moon\nall the frogs will join in soon',custom:{lines:[[67,0,0,0,64,0,67,0,72,0,0,0,69,0,67,0],[65,0,0,0,64,0,62,0,64,0,62,0,60,0,0,0]]},singers:[{part:'lead',who:'pip'},{part:'low',who:'theo'},{part:'ooh',who:'tot'},{part:'bass',who:'ogre'}]}},
+];

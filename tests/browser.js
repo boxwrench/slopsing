@@ -52,6 +52,15 @@ const flows={
     await p.ev(`${type('mine again')}$('original').click()`);check(/^Undo/.test(await label()),'undo is offered again');
     await p.ev(`$('roll').click()`);check(await label()==='Original words','rolling a new tune ends the undo');
   }finally{await p.close()}},
+  async 'examples'(url){const p=await open(url);try{
+    const press=x=>p.ev(`[...$('try').querySelectorAll('button')].find(b=>b.textContent===${JSON.stringify(x)}).click()`),names=await p.ev(`return[...$('try').querySelectorAll('button')].map(b=>b.textContent)`);
+    const state=()=>p.ev(`return[$('text').value,$('tune').value,...[...$('cards').querySelectorAll('select,input')].map(x=>x.value)].join('|')`);
+    check(names.length>0&&!names.includes('Back to my song'),`${names.length} examples on offer`);
+    await p.ev(`${type('my precious song')}${own('ribbit')}`);const mine=await state();
+    for(const n of names){await press(n);check(await p.until(/Everyone is singing/),`"${n}" sings`)}
+    await press('Back to my song');check(await state()===mine,'back to my song, after trying them all');check(await p.until(/Everyone is singing/),'and it sings');
+    check(!await p.ev(`return $('try').textContent.includes('Back to')`),'the way back is then put away');
+  }finally{await p.close()}},
   async 'voice lists'(url){const p=await open(url);try{
     const keys=()=>p.ev(`return $('keynote').textContent`),ready=async()=>{for(let i=0;i<150&&!/^Ready/.test(await keys());i++)await wait(100);return /^Ready/.test(await keys())};
     await p.ev(`$('live').open=true`);check(await ready(),'the live keys get ready');
@@ -70,6 +79,6 @@ const flows={
 const server=http.createServer((q,s)=>{const f=path.join(root,decodeURIComponent(new URL(q.url,'http://x').pathname).replace(/\/$/,'/index.html'));if(!f.startsWith(root+path.sep)||!fs.existsSync(f)){s.writeHead(404);return s.end()}s.writeHead(200,{'content-type':TYPES[path.extname(f)]||'application/octet-stream'});fs.createReadStream(f).pipe(s)});
 server.listen(0,'127.0.0.1',async()=>{
   const url=`http://127.0.0.1:${server.address().port}/`,list=Object.entries(flows);
-  await Promise.all([0,1].map(async()=>{for(let f;f=list.shift();)try{await f[1](url)}catch(e){check(false,f[0]+': '+e.message)}}));
+  await Promise.all([0,1,2].slice(0,Math.max(1,os.cpus().length>>2)).map(async()=>{for(let f;f=list.shift();)try{await f[1](url)}catch(e){check(false,f[0]+': '+e.message)}}));
   console.log(failed?`${failed} problems.`:'All good.');process.exit(failed?1:0);
 });
