@@ -85,12 +85,19 @@ function stop(){playing=false;building=0;$('play').textContent='Play';halt();say
 $('play').onclick=()=>playing?stop():start();$('build').onclick=()=>start(true);
 
 /* words and tune */
-function form(){$('tune').value=song.tune;$('speed').value=String(song.speed);$('text').value=song.text;for(const k of['mood','pitch','pace'])$(k).value=String(song.talk[k]);grid()}
+function form(){forget();$('tune').value=song.tune;$('speed').value=String(song.speed);$('text').value=song.text;for(const k of['mood','pitch','pace'])$(k).value=String(song.talk[k]);grid()}
 $('tune').innerHTML=Object.entries(TUNES).map(([k,t])=>`<option value="${k}">${t.name}</option>`).join('')+'<option value="mine">My own tune</option>';
-$('tune').onchange=e=>{const was=T().words;if(e.target.value==='mine'){song.custom||=FIRST_TUNE();$('maker').open=true;grid()}song.tune=e.target.value;if(T().words&&$('text').value.trim()===was){song.text=T().words;$('text').value=song.text}else song.text=$('text').value;changed()};
+$('tune').onchange=e=>{forget();const was=T().words;if(e.target.value==='mine'){song.custom||=FIRST_TUNE();$('maker').open=true;grid()}song.tune=e.target.value;if(T().words&&$('text').value.trim()===was){song.text=T().words;$('text').value=song.text}else song.text=$('text').value;changed()};
 $('speed').onchange=e=>{song.speed=+e.target.value;changed()};
 const changed=()=>{sync(false);cards()};
 $('make').onclick=()=>{song.text=$('text').value.trim();if(!song.text){say('Type some words first.');return}audio();if(!playing){playing=true;$('play').textContent='Stop';T0=ctx.currentTime+.1;building=0;sync(true)}else sync(false)};
+// back to the tune's own words, and once more to undo
+let mineWords=null;const forget=()=>{mineWords=null;$('original').textContent='Original words'};
+$('original').onclick=()=>{const back=mineWords;
+  if(back){song.text=back.text;song.singers.forEach(v=>{if(back.own.has(v.id))v.own=back.own.get(v.id)});forget()}
+  else{mineWords={text:$('text').value,own:new Map(song.singers.map(v=>[v.id,v.own]))};song.text=T().words||'la la la la la la la la';song.singers.forEach(v=>v.own='');$('original').textContent='Undo: bring my words back'}
+  $('text').value=song.text;cards();sync(false)};
+$('text').oninput=forget;
 $('talk').onclick=async()=>{const text=$('text').value.trim();if(!text){say('Type some words first.');return}audio();const v=chosen('speaker'),who=SINGERS[v?.who]||SINGERS.ada;say(who.name+' is working out how to say it.');
   try{const r=await render({part:'say',once:1,tune:T(),bpm:100,text,voice:moody(who),pace:MOODS[song.talk.mood].pace*song.talk.pace},true);if(playing)stop();const s=ctx.createBufferSource(),g=ctx.createGain();s.buffer=buf(ctx,r);g.gain.value=1.1;s.connect(g).connect(bus);s.start();const mine=talking={v,r,t:ctx.currentTime};s.onended=()=>{if(talking===mine)talking=null};say(who.name+' is talking.')}catch(e){say(e.message)}};
 let talking=null;

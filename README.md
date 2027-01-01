@@ -28,7 +28,7 @@ Thank you, Jameson, for building it and for sharing it under the MIT licence. If
 
 ## What you can do
 
-- **Sing:** type words, pick a tune, press Sing these words.
+- **Sing:** type words, pick a tune, press Sing these words. Original words brings back the tune's own lyrics.
 - **Talk:** press Just say it. Choose who talks, their mood, pitch and pace.
 - **Share:** copy a link that holds the whole song. Whoever opens it can play it and change their own copy.
 - **Build more:** change the singers, write your own tune on a grid, or play a creature live like a piano.
