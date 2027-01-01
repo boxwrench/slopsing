@@ -1,14 +1,24 @@
+![A choir of painted creatures singing in a lily pond at sunset, their voices drifting into the sky as ribbons of paint](images/hero.jpg)
+
 # Slopsing
 
-Type any words and a row of badly generated, carefully painted creatures sings them in harmony.
+**[Open Slopsing](https://boxwrench.github.io/slopsing/)** and type any words. A row of painted creatures sings them in harmony.
 
-**[Open Slopsing](https://boxwrench.github.io/slopsing/)**
+## In defence of slop, about half seriously
 
-Nothing is recorded and no AI voice is involved. Every voice is simulated air pushed through a simulated throat.
+In 1874 the critic Louis Leroy looked at Monet's painting of a foggy harbour and wrote that unfinished wallpaper was more finished than this. Monet had called it an impression, so Leroy mocked the whole group as Impressionists. They kept the name.
 
-## The idea
+It became a habit. John Ruskin accused Whistler of flinging a pot of paint in the public's face. A critic called Matisse and his friends wild beasts. Another writer saw Duchamp's nude coming down a staircase and described an explosion in a shingle factory.
 
-When the camera took over realism, the Impressionists painted what looking feels like instead. Slopsing takes the same abstract view of nature, twice over. The creatures are animals half-remembered in brush dabs. The voices are not a copy of anyone: they are the idea of a throat, reduced to air, folds, tongue and lips, and left to sing.
+The complaint was nearly always the same: it's lazy, it's ugly, it doesn't look like the thing. But looking like the thing was now the camera's job. Painters were free to ask what else paint could do. It could hold the light at one particular minute, or several sides of a face at once, or just be paint.
+
+The camera had its own trial. Baudelaire called photography the refuge of failed painters. It was only a machine, people said, and a machine can't mean anything. Then photographers worked out what a camera could do that a brush couldn't.
+
+So a medium may get interesting when it stops apologising for not being another one. Paint is good at being paint. A simulated throat is a poor copy of a great singer, but it can show you the air moving, and it can belong to a frog.
+
+That is what we tried here. The voices are not AI and not recordings. They are a sketch of nature: breath, folds, tongue, lips. The pictures and the code were made by an AI, asked for an impression of an animal instead of a convincing one.
+
+Now the half that isn't serious. Being insulted doesn't make you Monet. Plenty of things called rubbish were rubbish, and most slop is made by nobody, for nobody. Art needs someone to want something from it. So type something you mean, or something very stupid that you mean, and let the frog have it.
 
 ## Thank you, CHIMERA
 
@@ -77,6 +87,7 @@ It checks that the beats add up and every singer has a painting, then sings ever
 | js/app.js | Playback, mixing, controls, animation, sharing, the shelf and downloads |
 | chimera.wasm | The CHIMERA voice engine, compiled for the browser |
 | words.txt | The CMU Pronouncing Dictionary |
+| images/hero.jpg | The painting at the top of this page, also used for link previews |
 | licenses.txt | Notices for the two files above. Keep this if you share the project |
 | js/offline.js | The engine and dictionary packed up for double-clicking index.html. Online visitors never download it |
 | tests/pack-offline.js | Remakes js/offline.js after the engine or dictionary changes |
@@ -102,6 +113,7 @@ Copy target/wasm32-unknown-unknown/release/chimera_wasm.wasm here as chimera.was
 ## Credits
 
 - Voices: [CHIMERA](https://github.com/jamesondh/chimera-vocal-synth) by Jameson Hodge, MIT licence.
+- Hero painting: generated with OpenAI Codex, using a screenshot of the app as its guide.
 - Pronunciations: the CMU Pronouncing Dictionary, Carnegie Mellon University.
 
 The full notices are in [licenses.txt](licenses.txt).
