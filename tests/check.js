@@ -57,11 +57,16 @@ if(isMainThread){
   const joy=[[64,0,64,0,65,0,67,0,67,0,65,0,64,0,62,0],[60,0,60,0,62,0,64,0,64,0,0,62,62,0,0,0]],heard=hum(104,-12,.08,.2,joy);want(heard&&spread(heard.lines)===spread(joy)&&!heard.up,`humming: Ode to Joy lost its home key: ${JSON.stringify(heard)}`);
   const kept=A.cleanTune({lines:FINE,up:3});want(JSON.stringify(kept)===JSON.stringify({lines:FINE,up:3})&&A.cleanTune({lines:SONG,up:99}).up===undefined,'cleanTune spoils a hummed tune');
   const real=A.buildTune(kept);want(real.phrases.every(p=>sum(p,n=>n[1])===8)&&real.phrases[0][0][0]===63&&real.chords.at(-1)[0]===3,'a hummed tune is not sung in its own key');
+  // MIDI: nobody is named as the singer, guitars strum together, and the singer is split over two parts
+  {const M=vm.runInNewContext(read('js/data.js')+read('js/hum.js')+read('js/midi.js')+';Midi',{TextDecoder}),P=(name,program,ch,notes)=>({name,program,ch,kind:'x',notes:notes.map(([t,m])=>({t,m,d:.45}))}),run=(from,to,f)=>Array.from({length:(to-from)*8},(_,i)=>[from*4+i/2,f(i)]).filter(n=>n[1]);
+    const strum=k=>run(0,24,i=>k+[0,3,5,2][i>>4&3]),verse=[...run(0,8,i=>i%8<7&&i%8!==5&&59),...run(16,20,i=>i%8<7&&i%8!==5&&59)],chorus=[...run(8,16,i=>i%8<7&&71-i%2),...run(20,24,i=>i%8<7&&71-i%2)];
+    const r=M.rank({meter:[4,4],bpm:[],words:[],parts:[P('Dist. Guitar',30,3,strum(59)),P('Gtr 2',27,0,strum(56)),P('Harpsichord',6,6,verse),P('Piano',3,7,chorus)]});
+    want(r[0].part.name==='Piano + Harpsichord'&&r[0].tune.length===verse.length+chorus.length,'a singer split over two parts was not joined: '+r[0].part.name);want(r[1].part.name==='Piano','a strumming guitar was taken for the singer: '+r[1].part.name);want(M.hook(r[0].tune,4,32)===8,'the split song\'s chorus was not found');const q=M.cut({meter:[4,4],bpm:[],words:[],parts:[P('x',0,0,chorus)]},r[0].tune,32,4);want(q.pickup===0,'the end of a verse was taken for a lead-in');want(q.sound==='na','fast notes that barely move should be sung na')}
   // MIDI: a pretend pop song, as separate tracks and all in one
   const Midi=vm.runInNewContext(read('js/data.js')+read('js/hum.js')+read('js/midi.js')+';Midi',{TextDecoder}),pretend=require('./pretend-midi.js');let hit;
   for(const[k,one,late]of[['MIDI',false,0],['one-track MIDI',true,0],['a MIDI file that starts late and off the beat',false,10402.667]]){const s=Midi.read(Uint8Array.from(pretend(one,late)).buffer),[best]=Midi.rank(s);
     want(s.parts.length===3&&best.part.ch===3&&best.tune.length===54,`${k}: the melody was not found`);const at=Midi.hook(best.tune,Midi.bar(s),16);want(at===4||at===12,`${k}: the chorus was guessed at bar ${at+1}`);
-    hit=Midi.cut(s,best.tune,16,2);const own=A.buildTune(A.cleanTune(hit)),at2=[];let b=0;for(const[m,d]of own.phrases.flat()){if(m)at2.push(b+':'+m%12);b+=d}
+    hit=Midi.cut(s,best.tune,16,2);want(hit.sound==='la','a flowing tune should be sung la');const own=A.buildTune(A.cleanTune(hit)),at2=[];let b=0;for(const[m,d]of own.phrases.flat()){if(m)at2.push(b+':'+m%12);b+=d}
     want(b===16&&at2.join()==='0:7,0.75:7,1.5:10,2:9,3:7,4:5,5:2,6:4,6.5:5,8:7,8.75:7,9.5:10,10:0,11:10,12:9,14:7',`${k}: the chorus came out as ${at2}`);
     want(own.bpm===120&&own.chords.map(c=>c[0]+c[1]).join()==='7m,3M,10M,5M',`${k}: wrong speed or chords: ${own.bpm} ${own.chords.map(c=>c[0]+c[1])}`);want(late||/^moon muddy moon/.test(hit.words)&&hit.words.split('\n').length===2,`${k}: wrong words: ${hit.words}`)}
   // a run of quick notes before the bar is a pickup, and the chords wait for it

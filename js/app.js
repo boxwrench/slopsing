@@ -416,9 +416,9 @@ function listen({button,lines,read,lag=0,close=()=>{},go}){
 }
 // one step back: what was there before stays behind "Back to my song"
 let lent='';try{lent=localStorage.getItem('slopsing-lent')||''}catch{} // words that came with a MIDI file, so the next one may replace them
-function adopt({lines,up,bpm,pickup,chords,words}){
+function adopt({lines,up,bpm,pickup,chords,words,sound='la'}){
   const was=T().words,typed=$('text').value.trim();song.text=typed;kept||=pack();
-  if(!typed||typed===was||/^(la\s*)+$/.test(typed)||typed===lent)song.text=words||lines.map(l=>'la '.repeat(l.filter(q=>q>0).length).trim()).filter(Boolean).join('\n');
+  if(!typed||typed===was||/^([ln]a\s*)+$/.test(typed)||typed===lent)song.text=words||lines.map(l=>`${sound} `.repeat(l.filter(q=>q>0).length).trim()).filter(Boolean).join('\n');
   lent=words?song.text:'';try{localStorage.setItem('slopsing-lent',lent)}catch{}song.custom={lines,up,bpm,pickup,chords};song.tune='mine';shown='';perform(clean(pack()));tries()}
 $('takenote').onclick=e=>{const to=e.target.dataset.to;if(to==='maker')reveal('maker');else if(to)scrollTo({top:0,behavior:calm?'auto':'smooth'})};
 const setSpeed=v=>{song.speed=v;$('speed').value=$('humspeed').value=String(v)};

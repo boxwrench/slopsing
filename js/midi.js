@@ -35,12 +35,22 @@ const Midi=(()=>{
   function top(notes){const out=[];for(const n of notes){const p=out.at(-1);if(p){if(n.t-p.t<.06){if(n.m>p.m){p.m=n.m;p.d=n.d}continue}if(p.t+p.d>n.t+.06){if(n.m<p.m&&p.t+p.d>=n.t+n.d-.06)continue;p.d=n.t-p.t}}out.push({...n})}return out}
   // how much each part looks like the one a singer would take, best first
   function rank(song){
-    const last=Math.max(...song.parts.flatMap(p=>p.notes.slice(-1).map(n=>n.t)))+1;
-    return song.parts.map(p=>{const t=top(p.notes),n=t.length,mid=t.reduce((a,q)=>a+q.m,0)/n,beats=t.reduce((a,q)=>a+q.d,0),rate=n/Math.max(4,new Set(t.map(q=>Math.floor(q.t))).size);let s=0;
-      if(/vo(c|x|ice)|lead|melod|sing|lyric|karaoke/i.test(p.name))s+=3;if(/back|harm|choir|bass|drum|pad|chord|string/i.test(p.name))s-=2;
+    const last=Math.max(...song.parts.flatMap(p=>p.notes.slice(-1).map(n=>n.t)))+1,each=bar(song),mean=t=>t.reduce((a,q)=>a+q.m,0)/t.length;
+    const bars=t=>{const m=new Map();for(const q of t){const k=Math.floor(q.t/each+.02);m.has(k)?m.get(k).push(q):m.set(k,[q])}return m};
+    const all=song.parts.map(p=>{const tune=top(p.notes);return{part:p,tune,bars:bars(tune)}}),beat=(l,k)=>l.map(q=>Math.round((q.t-k*each)*4)).join(),key=l=>l.map(q=>mod(q.m)).join();
+    // a band strums together: bars where another part has the same rhythm on other notes. A part doubling the tune has the same notes.
+    const strum=a=>{let n=0;for(const[k,l]of a.bars)if(l.length>2&&all.some(o=>{const z=o!==a&&o.bars.get(k);return z&&z.length===l.length&&beat(z,k)===beat(l,k)&&key(z)!==key(l)}))n++;return n/a.bars.size};
+    const list=all.map(a=>{const{part:p,tune:t}=a,n=t.length,mid=mean(t),beats=t.reduce((x,q)=>x+q.d,0),rate=n/Math.max(4,new Set(t.map(q=>Math.floor(q.t))).size),named=/vo(c|x|ice)|lead|melod|sing|lyric|karaoke/i.test(p.name);let s=0;
+      if(named)s+=3;if(/back|harm|choir|bass|drum|pad|\bchord|string|rhythm/i.test(p.name))s-=2;
       s+=2*(n/p.notes.length)-1;s+=mid>=55&&mid<=81?1.5:-1.5;s+=rate>.5&&rate<3.5?1:-.5;s+=Math.min(1,beats/last*2);s+=Math.min(1,new Set(t.map(q=>q.m)).size/7);if(p.program>=32&&p.program<40)s-=3;if(p.ch===3)s+=.5;if(n<12)s-=2;
-      if(song.words.length)s+=5*song.words.filter(w=>t.some(q=>Math.abs(q.t-w.t)<.07)).length/song.words.length;
-      return{part:p,tune:t,score:s}}).sort((a,z)=>z.score-a.score)}
+      if(!named&&/guitar|gtr/i.test(p.name))s-=1;const together=strum(a);s-=2*together;if(t.filter((q,i)=>i&&q.m!==t[i-1].m).length<n*.25)s-=1;
+      const sung=song.words.length?song.words.filter(w=>t.some(q=>Math.abs(q.t-w.t)<.07)).length/song.words.length:0;
+      return{...a,named,together,sung,score:s+5*sung}}).sort((a,z)=>z.score-a.score);
+    // one singer is sometimes split over two parts, verse in one and chorus in the other: join parts that take turns
+    const a=list[0],b=!a.named&&a.sung<.5&&list.slice(1).find(b=>{const both=[...b.bars.keys()].filter(k=>a.bars.has(k)).length;
+      return b.score>0&&b.tune.length>11&&b.together<.5&&!/bass|drum|pad|\bchord|string|guitar|gtr/i.test(b.part.name)&&Math.abs(mean(a.tune)-mean(b.tune))<13&&both<=b.bars.size*.15&&b.bars.size-both>=a.bars.size*.25});
+    if(b){const tune=top([...a.tune,...b.tune].sort((x,z)=>x.t-z.t||z.m-x.m)),name=p=>p.name||p.kind;list.unshift({part:{...a.part,name:`${name(a.part)} + ${name(b.part)}`,notes:tune},tune,score:a.score})}
+    return list.map(({part,tune,score})=>({part,tune,score}))}
   const bar=song=>clamp(song.meter[0]*4/song.meter[1],1,12);
   // a guess at the chorus: the stretch that comes back most often, higher and busier than the rest
   function hook(tune,each,beats){
@@ -58,8 +68,10 @@ const Midi=(()=>{
   // the words sung in each line, if the file has any
   function wordsAt(song,from,lines){if(!song.words.length)return null;const spaced=song.words.filter(w=>/\s/.test(w.text)).length>song.words.length*.15;
     return Array.from({length:lines},(_,i)=>song.words.filter(w=>w.t>=from+i*8-.1&&w.t<from+i*8+7.9).map(w=>/-\s*$/.test(w.text)?w.text.replace(/-\s*$/,'').replace(/^[\\/]/,' '):spaced?w.text.replace(/^[\\/]/,' '):w.text.trim()+' ').join('').replace(/[^\p{L}\p{N}' ,.!?]+/gu,' ').replace(/\s+/g,' ').trim())}
-  // how many beats early the singer comes in, as in "never gonna" before "give": a quick run of notes after a longer one
-  function early(tune,from){let best=0,most=1.6;tune.forEach((n,i)=>{const z=tune[i+1];if(n.t<from-2.1||n.t>from-.2||!z||z.t>from+1)return;const s=(i?n.t-tune[i-1].t:9)/(z.t-n.t);if(s>=most){most=s;best=Math.ceil(from-n.t-.1)}});return best}
+  // how many beats early the singer comes in, as in "never gonna" before "give": a quick run of notes after a longer one, with no gap before the beat
+  function early(tune,from){let best=0,most=1.6;tune.forEach((n,i)=>{const z=tune[i+1];if(n.t<from-2.1||n.t>from-.2||!z||z.t>from+1)return;let gap=0;for(let k=i;k+1<tune.length&&tune[k].t<from-.1;k++)gap=Math.max(gap,tune[k+1].t-tune[k].t);const s=(i?n.t-tune[i-1].t:9)/gap;if(s>=most){most=s;best=Math.ceil(from-n.t-.1)}});return best}
+  // what to sing when there are no words: la flows, but na keeps fast notes that barely move apart
+  function filler(lines){const l=lines.map(l=>l.filter(q=>q>0)).filter(l=>l.length),all=l.flat();return all.length>=l.length*10&&all.filter((m,i)=>i&&Math.abs(m-all[i-1])<2).length>=(all.length-1)*.7?'na':'la'}
   // lines of 8 beats starting at the given beat, ready for the grid, or null if nobody sings there
   function cut(song,tune,start,lines){
     const pickup=early(tune,start),from=start-pickup;
@@ -70,8 +82,8 @@ const Midi=(()=>{
       if(n.s>stop)out[stop]=-1;out[n.s]=q;for(let s=Math.ceil((n.s+1)/32)*32;s<e;s+=32)out[s]=q;stop=e});
     if(stop<total)out[stop]=-1;for(let s=0;s<total;s+=32)if(!out[s])out[s]=-1;
     const fine=out.some((v,s)=>v&&s%2),used=fine?out:out.filter((_,s)=>s%2===0),n=fine?32:16,up=mod(5-shift)-5,w=wordsAt(song,from,lines);
-    const speed=song.bpm.filter(q=>q.t<=from+1).at(-1)?.bpm||120,grid=Array.from({length:lines},(_,i)=>used.slice(i*n,i*n+n));
-    return{lines:grid,up,bpm:clamp(Math.round(speed),50,200),pickup,chords:chordsAt(song,start,lines).map(c=>c&&[mod(c[0]-up),c[1]]),
-      words:w&&w.some(Boolean)?grid.flatMap((l,i)=>l.some(m=>m>0)?[w[i]||'la']:[]).join('\n'):null}}
+    const speed=song.bpm.filter(q=>q.t<=from+1).at(-1)?.bpm||120,grid=Array.from({length:lines},(_,i)=>used.slice(i*n,i*n+n)),sound=filler(grid);
+    return{lines:grid,up,sound,bpm:clamp(Math.round(speed),50,200),pickup,chords:chordsAt(song,start,lines).map(c=>c&&[mod(c[0]-up),c[1]]),
+      words:w&&w.some(Boolean)?grid.flatMap((l,i)=>l.some(m=>m>0)?[w[i]||sound]:[]).join('\n'):null}}
   return{read,rank,hook,bar,cut};
 })();
